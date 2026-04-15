@@ -22,6 +22,11 @@ function receiptSrc(receiptUrl: string): string {
   return receiptUrl;
 }
 
+function isReceiptPdf(receiptUrl: string): boolean {
+  if (!receiptUrl) return false;
+  return receiptUrl.toLowerCase().endsWith(".pdf");
+}
+
 function statusBadge(status: string) {
   if (status === "approved") return "bg-green-500/20 text-green-400 border-green-500/30";
   if (status === "rejected") return "bg-destructive/20 text-destructive border-destructive/30";
@@ -109,7 +114,19 @@ function RequestCard({
               src={receiptSrc(req.receiptUrl!)}
               alt="Payment receipt"
               className="w-full max-h-32 object-cover"
+              onError={(e) => {
+                const el = e.currentTarget;
+                el.style.display = "none";
+                const fallback = el.nextElementSibling as HTMLElement | null;
+                if (fallback) fallback.style.display = "flex";
+              }}
             />
+            <div
+              style={{ display: "none" }}
+              className="w-full max-h-32 items-center justify-center bg-muted/30 text-xs text-muted-foreground py-6"
+            >
+              📄 PDF Receipt — tap to open
+            </div>
             <div className="text-xs text-muted-foreground py-1 text-center bg-muted/30">Tap to view full receipt</div>
           </button>
           <Dialog open={receiptOpen} onOpenChange={setReceiptOpen}>
@@ -118,7 +135,33 @@ function RequestCard({
                 <DialogTitle>Payment Receipt</DialogTitle>
               </DialogHeader>
               <div className="px-4 pb-4">
-                <img src={receiptSrc(req.receiptUrl!)} alt="Payment receipt" className="w-full rounded-lg" />
+                {isReceiptPdf(req.receiptUrl!) ? (
+                  <div className="flex flex-col items-center gap-3 py-6">
+                    <span className="text-4xl">📄</span>
+                    <p className="text-sm text-muted-foreground text-center">PDF receipt — open in browser to view</p>
+                    <a
+                      href={receiptSrc(req.receiptUrl!)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary text-sm underline"
+                    >
+                      Open Receipt PDF
+                    </a>
+                  </div>
+                ) : (
+                  <img
+                    src={receiptSrc(req.receiptUrl!)}
+                    alt="Payment receipt"
+                    className="w-full rounded-lg"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                      const fallback = document.createElement("div");
+                      fallback.className = "flex flex-col items-center gap-3 py-6 text-center";
+                      fallback.innerHTML = `<span class="text-4xl">📄</span><p class="text-sm text-muted-foreground">Could not load image. <a href="${receiptSrc(req.receiptUrl!)}" target="_blank" class="text-primary underline">Open directly</a></p>`;
+                      e.currentTarget.parentNode?.appendChild(fallback);
+                    }}
+                  />
+                )}
               </div>
             </DialogContent>
           </Dialog>
