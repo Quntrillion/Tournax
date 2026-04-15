@@ -38,26 +38,6 @@ const DEFAULT_ACCOUNTS = [
     avatar: "👑",
     role: "admin" as const,
   },
-  {
-    email: "player@ff.test",
-    password: "Test@1234",
-    name: "DragonX",
-    handle: "dragonx_ff",
-    avatar: "🔥",
-    role: "player" as const,
-    game: "Free Fire",
-    balance: "500",
-  },
-  {
-    email: "host@ff.test",
-    password: "Test@1234",
-    name: "FF TournaHost",
-    handle: "ffhost_pro",
-    avatar: "👑",
-    role: "host" as const,
-    game: "Free Fire",
-    balance: "2000",
-  },
 ];
 
 const DEFAULT_GAMES = [
