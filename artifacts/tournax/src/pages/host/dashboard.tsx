@@ -542,13 +542,7 @@ function SubmitResultDialog({ match, onAction }: { match: any; onAction: () => v
               </span>
             </div>
 
-            <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2.5 flex items-start gap-2">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-400" />
-              <div className="text-xs text-amber-300 space-y-0.5">
-                <p className="font-medium">Screenshots are optional</p>
-                <p className="text-amber-400/80">Upload up to 5 in-game result screenshots for verification. These will be auto-deleted after 3 days.</p>
-              </div>
-            </div>
+            <p className="text-[11px] text-muted-foreground">Upload up to 5 in-game result screenshots for verification. Auto-deleted after 3 days.</p>
 
             {screenshotPreviews.length > 0 && (
               <div className="grid grid-cols-3 gap-2">
