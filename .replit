@@ -36,8 +36,8 @@ DEFAULT_ADMIN_PASSWORD = "SmityXmr@0816"
 VAPID_PUBLIC_KEY = "BA6hiS2v8tNo3rDwOLA2KO-14Dm3MD-1sfu6nK-Ps_uCuiMzFzf8lfeYWT8o8lxcLRvdsR6V8SE_rII_IZ8JSf0"
 VAPID_PRIVATE_KEY = "B3teBvYO9G2eZY0QaQz1vu94yFCqpSs0L4hYfLKl6vc"
 VAPID_EMAIL = "mailto:admin@tournax.app"
-APP_URL = "https://tourna-x--tournaxofficial.replit.app"
 ADMIN_UPI_ID = "9971040244@ptaxis"
+APP_URL = "https://tourna-x--quantrillion.replit.app"
 
 [userenv.production]
 
