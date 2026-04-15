@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { GoldCoin, GoldCoinIcon } from "@/components/ui/Coins";
 import {
   useListMatches, useGoLive, useUpdateRoomCredentials, useDeleteMatch,
-  useSubmitResult, useGetMatchPlayers,
+  useSubmitResult, useGetMatchPlayers, customFetch,
 } from "@workspace/api-client-react";
 import { useAuth } from "@/contexts/useAuth";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -341,9 +341,7 @@ function SubmitResultDialog({ match, onAction }: { match: any; onAction: () => v
         const formData = new FormData();
         formData.append("file", file);
         formData.append("context", "matchResult");
-        const res = await fetch("/api/storage/uploads/file", { method: "POST", body: formData });
-        if (!res.ok) throw new Error("Upload failed");
-        const data = await res.json();
+        const data = await customFetch<{ objectPath: string }>("/api/storage/uploads/file", { method: "POST", body: formData });
         newPaths.push(data.objectPath || "uploaded");
       }
       setScreenshots(prev => [...prev, ...newPaths]);

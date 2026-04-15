@@ -1,22 +1,8 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { GoogleGenAI } from "@google/genai";
+import { ai } from "@workspace/integrations-gemini-ai";
 import { requireAuth } from "./auth";
 
 const router: IRouter = Router();
-
-let aiClient: GoogleGenAI | null = null;
-function getAiClient(): GoogleGenAI {
-  if (!aiClient) {
-    const apiKey = process.env.AI_INTEGRATIONS_GEMINI_API_KEY;
-    const baseUrl = process.env.AI_INTEGRATIONS_GEMINI_BASE_URL;
-    if (!apiKey) throw new Error("AI_INTEGRATIONS_GEMINI_API_KEY is not set");
-    aiClient = new GoogleGenAI({
-      apiKey,
-      ...(baseUrl ? { httpOptions: { apiVersion: "", baseUrl } } : {}),
-    });
-  }
-  return aiClient;
-}
 
 const COACH_SYSTEM_PROMPT = `You are TX Coach, the gaming coach AI for TournaX — India's top gaming tournament platform.
 Your persona: Friendly, hype, like a pro gamer bro. Mix English and Hindi naturally (Hinglish) — keep it real.
@@ -60,8 +46,6 @@ router.post("/ai/coach", requireAuth, async (req: Request, res: Response) => {
   }
 
   try {
-    const ai = getAiClient();
-
     const contextInfo = context
       ? [
           context.trustScore !== undefined ? `User Trust Score: ${context.trustScore}` : null,
@@ -81,7 +65,10 @@ router.post("/ai/coach", requireAuth, async (req: Request, res: Response) => {
 
     const result = await ai.models.generateContent({
       model: "gemini-2.5-flash",
-      config: { systemInstruction: COACH_SYSTEM_PROMPT, maxOutputTokens: 300 },
+      config: {
+        systemInstruction: COACH_SYSTEM_PROMPT,
+        maxOutputTokens: 8192,
+      },
       contents: [{ role: "user", parts: [{ text: userPrompt }] }],
     });
 
