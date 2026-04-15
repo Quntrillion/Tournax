@@ -69,6 +69,7 @@ router.get("/groups", requireAuth, async (req: Request, res: Response) => {
   const groups = await Promise.all(memberships.map(async (m) => {
     const [group] = await db.select().from(groupsTable).where(eq(groupsTable.id, m.groupId));
     if (!group) return null;
+    if (group.type === "match") return null;
     const members = await db.select().from(groupMembersTable).where(eq(groupMembersTable.groupId, group.id));
     const cutoff = retentionCutoff(group.messageRetentionDays);
     const allMsgs = await db.select().from(groupMessagesTable)
