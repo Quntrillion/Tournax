@@ -59,7 +59,12 @@ router.get("/posts", requireAuth, async (req: Request, res: Response) => {
   const limit = Math.min(parseInt((req.query.limit as string) || "20"), 50);
   const offset = parseInt((req.query.offset as string) || "0");
   const filterUserId = req.query.userId ? parseInt(req.query.userId as string) : null;
+  const filterMediaType = req.query.mediaType as string | undefined;
   const currentUser = (req as any).user;
+
+  const conditions = [];
+  if (filterUserId) conditions.push(eq(postsTable.userId, filterUserId));
+  if (filterMediaType) conditions.push(eq(postsTable.mediaType, filterMediaType));
 
   const posts = await db.select({
     id: postsTable.id,
@@ -73,7 +78,7 @@ router.get("/posts", requireAuth, async (req: Request, res: Response) => {
     userAvatar: usersTable.avatar,
   }).from(postsTable)
     .leftJoin(usersTable, eq(postsTable.userId, usersTable.id))
-    .where(filterUserId ? eq(postsTable.userId, filterUserId) : undefined)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(postsTable.createdAt))
     .limit(limit)
     .offset(offset);
@@ -129,23 +134,35 @@ router.post("/posts", requireAuth, async (req: Request, res: Response) => {
     res.status(400).json({ error: "imageUrl is required" });
     return;
   }
-  const resolvedMediaType = mediaType === "clip" ? "clip" : "image";
+
+  let resolvedMediaType: string;
+  if (mediaType === "clip") resolvedMediaType = "clip";
+  else if (mediaType === "stream") resolvedMediaType = "stream";
+  else resolvedMediaType = "image";
+
   const captionStr = caption ? String(caption).trim() : null;
   const mentionHandles = extractMentions(captionStr);
 
-  const currentSilver = user.silverCoins ?? 0;
-  if (currentSilver < POST_COST_SILVER) {
-    res.status(400).json({ error: `You need ${POST_COST_SILVER} Silver Coins to post. You have ${currentSilver}.` });
-    return;
+  const isStream = resolvedMediaType === "stream";
+
+  if (!isStream) {
+    const currentSilver = user.silverCoins ?? 0;
+    if (currentSilver < POST_COST_SILVER) {
+      res.status(400).json({ error: `You need ${POST_COST_SILVER} Silver Coins to post. You have ${currentSilver}.` });
+      return;
+    }
   }
 
   await db.transaction(async (tx) => {
-    const deductResult = await tx.execute(
-      sql`UPDATE users SET silver_coins = silver_coins - ${POST_COST_SILVER} WHERE id = ${user.id} AND silver_coins >= ${POST_COST_SILVER} RETURNING silver_coins`
-    );
-    if (!deductResult.rows || deductResult.rows.length === 0) {
-      throw new Error("Insufficient silver coins");
+    if (!isStream) {
+      const deductResult = await tx.execute(
+        sql`UPDATE users SET silver_coins = silver_coins - ${POST_COST_SILVER} WHERE id = ${user.id} AND silver_coins >= ${POST_COST_SILVER} RETURNING silver_coins`
+      );
+      if (!deductResult.rows || deductResult.rows.length === 0) {
+        throw new Error("Insufficient silver coins");
+      }
     }
+
     const [newPost] = await tx.insert(postsTable).values({
       userId: user.id,
       imageUrl: String(imageUrl).trim(),
@@ -169,7 +186,7 @@ router.post("/posts", requireAuth, async (req: Request, res: Response) => {
     }
   });
 
-  res.json({ success: true, message: `Post shared! ${POST_COST_SILVER} Silver Coins deducted.` });
+  res.json({ success: true, message: isStream ? "Stream shared!" : `Post shared! ${POST_COST_SILVER} Silver Coins deducted.` });
 });
 
 router.post("/posts/:id/like", requireAuth, async (req: Request, res: Response) => {

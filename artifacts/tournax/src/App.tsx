@@ -48,6 +48,7 @@ import AdminHostApplicationsPage from "@/pages/admin/host-applications";
 import StorePage from "@/pages/store";
 import SettingsPage from "@/pages/settings";
 import CoachPage from "@/pages/coach";
+import FeedPage from "@/pages/feed";
 import NotFound from "@/pages/not-found";
 import PolicyPage from "@/pages/policy";
 import { PwaInstallBanner } from "@/components/PwaInstallBanner";
@@ -193,6 +194,12 @@ function Router() {
       <Route path="/coach">
         <ProtectedRoute roles={["player", "host"]}>
           <CoachPage />
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/feed">
+        <ProtectedRoute roles={["player", "host"]}>
+          <FeedPage />
         </ProtectedRoute>
       </Route>
 

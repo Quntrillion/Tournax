@@ -1,5 +1,5 @@
 import { useLocation, Link } from "wouter";
-import { Home, Compass, LayoutDashboard, Plus, DollarSign, User, Swords, MessageCircle } from "lucide-react";
+import { Home, Compass, LayoutDashboard, Plus, DollarSign, User, Swords, MessageCircle, Rss } from "lucide-react";
 import { useAuth } from "@/contexts/useAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useGetConversations } from "@workspace/api-client-react";
@@ -25,7 +25,7 @@ export function BottomNav() {
 
   const playerNav = [
     { href: "/", icon: Home, label: t("home") },
-    { href: "/explore", icon: Compass, label: t("explore") },
+    { href: "/feed", icon: Rss, label: "Feed" },
     { href: "/chat", icon: MessageCircle, label: t("chat"), badge: chatBadge },
     { href: "/my-matches", icon: Swords, label: t("matches") },
     { href: "/profile", icon: User, label: t("profile") },
@@ -34,7 +34,7 @@ export function BottomNav() {
   const hostNav = [
     { href: "/host", icon: LayoutDashboard, label: "Dashboard" },
     { href: "/host/create-match", icon: Plus, label: t("create") },
-    { href: "/explore", icon: Compass, label: t("explore") },
+    { href: "/feed", icon: Rss, label: "Feed" },
     { href: "/chat", icon: MessageCircle, label: t("chat"), badge: chatBadge },
     { href: "/profile", icon: User, label: t("profile") },
   ];

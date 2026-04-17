@@ -45,6 +45,11 @@ router.post("/ai/coach", requireAuth, async (req: Request, res: Response) => {
     return;
   }
 
+  if (!ai) {
+    res.status(503).json({ error: "AI Coach is not configured", reply: "Bhai, TX Coach abhi setup nahi hai. Admin se contact karo!" });
+    return;
+  }
+
   try {
     const contextInfo = context
       ? [
@@ -63,7 +68,7 @@ router.post("/ai/coach", requireAuth, async (req: Request, res: Response) => {
       ? `[Player Info]\n${contextInfo}\n\n[Player Message]\n${message.trim()}`
       : message.trim();
 
-    const result = await ai.models.generateContent({
+    const result = await (ai as any).models.generateContent({
       model: "gemini-2.5-flash",
       config: {
         systemInstruction: COACH_SYSTEM_PROMPT,

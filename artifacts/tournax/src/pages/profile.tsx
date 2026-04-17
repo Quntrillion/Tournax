@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Users, Star, Swords, Settings, Plus, Trash2, MessageCircle, Crown, ShieldCheck, Pencil, Grid3X3, Shield, BarChart2, ChevronRight, Lock, Search, X, Check, UserPlus, Crosshair, Trophy, TrendingUp, Target, Zap, MapPin, Hash, Copy, Flame, ClipboardList, Upload, Clock, CheckCircle, XCircle } from "lucide-react";
+import { Users, Star, Swords, Settings, Plus, Trash2, MessageCircle, Crown, ShieldCheck, Pencil, Grid3X3, Shield, BarChart2, ChevronRight, Lock, Search, X, Check, UserPlus, Crosshair, Trophy, TrendingUp, Target, Zap, MapPin, Hash, Copy, Flame, ClipboardList, Upload, Clock, CheckCircle, XCircle, Radio, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { HOST_AVATARS, isImageAvatar, resolveAvatarSrc } from "@/lib/host-avatars";
 import { getFrameClass, getBadgeEmoji, getHandleColorClass } from "@/lib/cosmetics";
@@ -392,6 +392,81 @@ function PostGrid({ userId, isOwn }: { userId: number; isOwn: boolean }) {
         </Dialog>
       )}
     </>
+  );
+}
+
+function ProfileLiveStreams({ userId }: { userId: number }) {
+  const [streams, setStreams] = useState<Post[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    customFetch<Post[]>(`/api/posts?userId=${userId}&mediaType=stream&limit=20`)
+      .then(setStreams).catch(() => setStreams([])).finally(() => setLoading(false));
+  }, [userId]);
+
+  function getPlatform(url: string) {
+    if (!url) return "other";
+    if (url.includes("youtube.com") || url.includes("youtu.be")) return "youtube";
+    if (url.includes("discord.gg") || url.includes("discord.com")) return "discord";
+    if (url.includes("twitch.tv")) return "twitch";
+    return "other";
+  }
+
+  function getPlatformColor(platform: string) {
+    if (platform === "youtube") return "text-red-400 bg-red-500/10 border-red-500/20";
+    if (platform === "discord") return "text-indigo-400 bg-indigo-500/10 border-indigo-500/20";
+    if (platform === "twitch") return "text-purple-400 bg-purple-500/10 border-purple-500/20";
+    return "text-primary bg-primary/10 border-primary/20";
+  }
+
+  function formatRelative(iso: string) {
+    const diff = Date.now() - new Date(iso).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    return `${Math.floor(hrs / 24)}d ago`;
+  }
+
+  if (loading) return <div className="p-4 space-y-3">{[1, 2].map(i => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>;
+
+  if (!streams.length) return (
+    <div className="text-center py-12 text-muted-foreground">
+      <Radio className="w-8 h-8 mx-auto mb-2 opacity-30" />
+      <p className="text-sm">No streams shared yet</p>
+    </div>
+  );
+
+  return (
+    <div className="p-4 space-y-3">
+      {streams.map(stream => {
+        const platform = getPlatform(stream.imageUrl);
+        const color = getPlatformColor(platform);
+        return (
+          <div key={stream.id} className="bg-card border border-card-border rounded-2xl overflow-hidden">
+            <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border/50">
+              <span className="text-xs text-muted-foreground">{formatRelative(stream.createdAt)}</span>
+              <span className="flex items-center gap-1 text-[10px] font-bold text-red-400 bg-red-500/10 border border-red-500/20 rounded-full px-1.5 py-0.5 ml-auto">
+                <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                LIVE
+              </span>
+            </div>
+            <a href={stream.imageUrl} target="_blank" rel="noopener noreferrer" className="block p-4 group">
+              <div className={cn("flex items-center gap-3 border rounded-xl px-3 py-3 hover:opacity-80 transition-opacity", color)}>
+                <Radio className="w-4 h-4 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold capitalize">{platform === "other" ? "Stream" : platform}</p>
+                  <p className="text-xs opacity-70 truncate">{stream.imageUrl}</p>
+                </div>
+                <ExternalLink className="w-4 h-4 opacity-60 group-hover:opacity-100 shrink-0" />
+              </div>
+            </a>
+            {stream.caption && <p className="text-sm text-muted-foreground px-4 pb-3">{stream.caption}</p>}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -1536,8 +1611,8 @@ function OwnProfile() {
   const tabs = isHost
     ? [{ id: "matches", icon: <Swords className="w-4 h-4" />, label: "Matches" }, { id: "ratings", icon: <Star className="w-4 h-4" />, label: "Ratings" }]
     : isEsports
-      ? [{ id: "posts", icon: <Grid3X3 className="w-4 h-4" />, label: "Posts" }, { id: "squad", icon: <Users className="w-4 h-4" />, label: "Squad" }, { id: "stats", icon: <BarChart2 className="w-4 h-4" />, label: "Stats" }]
-      : [{ id: "posts", icon: <Grid3X3 className="w-4 h-4" />, label: "Posts" }, { id: "squad", icon: <Users className="w-4 h-4" />, label: "Squad" }];
+      ? [{ id: "posts", icon: <Grid3X3 className="w-4 h-4" />, label: "Posts" }, { id: "squad", icon: <Users className="w-4 h-4" />, label: "Squad" }, { id: "stats", icon: <BarChart2 className="w-4 h-4" />, label: "Stats" }, { id: "live", icon: <Radio className="w-4 h-4" />, label: "Live" }]
+      : [{ id: "posts", icon: <Grid3X3 className="w-4 h-4" />, label: "Posts" }, { id: "squad", icon: <Users className="w-4 h-4" />, label: "Squad" }, { id: "live", icon: <Radio className="w-4 h-4" />, label: "Live" }];
 
   return (
     <AppLayout title="My Profile">
@@ -1659,6 +1734,7 @@ function OwnProfile() {
         {isPlayer && tab === "posts" && user.id && <PostGrid userId={user.id} isOwn />}
         {isPlayer && tab === "squad" && <SquadSection userId={user.id!} isOwn userGame={(user as any).game} isEsports={isEsports} />}
         {isEsports && tab === "stats" && <EsportsStatsEditor userGame={(user as any).game} />}
+        {isPlayer && tab === "live" && user.id && <ProfileLiveStreams userId={user.id} />}
       </div>
       <EditProfileDialog open={editOpen} onClose={() => setEditOpen(false)} user={user} refreshUser={refreshUser} />
     </AppLayout>
@@ -1850,8 +1926,8 @@ function PublicProfile({ handle }: { handle: string }) {
   const tabs = isHost
     ? [{ id: "matches", label: "Matches", icon: <Swords className="w-4 h-4" /> }, { id: "ratings", label: "Ratings", icon: <Star className="w-4 h-4" /> }]
     : isEsports
-      ? [{ id: "posts", label: "Posts", icon: <Grid3X3 className="w-4 h-4" /> }, { id: "matches", label: "Matches", icon: <Swords className="w-4 h-4" /> }, { id: "squad", label: "Squad", icon: <Users className="w-4 h-4" /> }, { id: "stats", label: "Stats", icon: <BarChart2 className="w-4 h-4" /> }, ...(showVsTab ? [{ id: "vs", label: "VS", icon: <Crosshair className="w-4 h-4" /> }] : [])]
-      : [{ id: "posts", label: "Posts", icon: <Grid3X3 className="w-4 h-4" /> }, { id: "matches", label: "Matches", icon: <Swords className="w-4 h-4" /> }, { id: "stats", label: "Stats", icon: <BarChart2 className="w-4 h-4" /> }, ...(showVsTab ? [{ id: "vs", label: "VS", icon: <Crosshair className="w-4 h-4" /> }] : [])];
+      ? [{ id: "posts", label: "Posts", icon: <Grid3X3 className="w-4 h-4" /> }, { id: "matches", label: "Matches", icon: <Swords className="w-4 h-4" /> }, { id: "squad", label: "Squad", icon: <Users className="w-4 h-4" /> }, { id: "stats", label: "Stats", icon: <BarChart2 className="w-4 h-4" /> }, { id: "live", label: "Live", icon: <Radio className="w-4 h-4" /> }, ...(showVsTab ? [{ id: "vs", label: "VS", icon: <Crosshair className="w-4 h-4" /> }] : [])]
+      : [{ id: "posts", label: "Posts", icon: <Grid3X3 className="w-4 h-4" /> }, { id: "matches", label: "Matches", icon: <Swords className="w-4 h-4" /> }, { id: "stats", label: "Stats", icon: <BarChart2 className="w-4 h-4" /> }, { id: "live", label: "Live", icon: <Radio className="w-4 h-4" /> }, ...(showVsTab ? [{ id: "vs", label: "VS", icon: <Crosshair className="w-4 h-4" /> }] : [])];
 
   const activeTab = tab;
 
@@ -2005,6 +2081,7 @@ function PublicProfile({ handle }: { handle: string }) {
         {isPlayer && activeTab === "matches" && <PlayerMatchHistory userId={profile.id} />}
         {isEsports && activeTab === "squad" && <SquadSection userId={profile.id} isOwn={false} userGame={(profile as any).game} isEsports />}
         {isPlayer && activeTab === "stats" && <PlayerStatsSection profile={profile} />}
+        {isPlayer && activeTab === "live" && <ProfileLiveStreams userId={profile.id} />}
         {showVsTab && activeTab === "vs" && <PvPStatsSection handle={handle} />}
 
         {isHost && activeTab === "matches" && (
