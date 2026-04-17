@@ -4,6 +4,7 @@ export const postsTable = pgTable("posts", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
   imageUrl: text("image_url").notNull(),
+  mediaType: text("media_type").notNull().default("image"),
   caption: text("caption"),
   createdAt: timestamp("created_at").defaultNow(),
 });

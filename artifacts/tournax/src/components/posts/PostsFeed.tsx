@@ -18,6 +18,7 @@ export interface Post {
   id: number;
   userId: number;
   imageUrl: string;
+  mediaType: string | null;
   caption: string | null;
   createdAt: string;
   userName: string | null;
@@ -149,11 +150,12 @@ export function PostCard({ post }: { post: Post }) {
         </div>
       </div>
 
-      <div className="w-full aspect-video overflow-hidden relative">
-        <img src={imageSrc} alt="Post" className="w-full h-full object-cover" />
-        <div className="absolute top-2 right-2 bg-black/50 backdrop-blur-sm rounded-full p-1.5">
-          <Lock className="w-3 h-3 text-yellow-400" />
-        </div>
+      <div className="w-full aspect-video overflow-hidden relative bg-black">
+        {post.mediaType === "clip" ? (
+          <video src={imageSrc} className="w-full h-full object-contain" controls playsInline preload="metadata" />
+        ) : (
+          <img src={imageSrc} alt="Post" className="w-full h-full object-cover" />
+        )}
       </div>
 
       {post.caption && (
@@ -225,57 +227,91 @@ export function SharePostDialog({ onSuccess }: { onSuccess: () => void }) {
   const [open, setOpen] = useState(false);
   const [mediaType, setMediaType] = useState<"image" | "clip">("image");
   const [caption, setCaption] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [mediaPreview, setMediaPreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const reset = () => {
     setCaption("");
     setMediaType("image");
-    setImageFile(null);
-    if (imagePreview) URL.revokeObjectURL(imagePreview);
-    setImagePreview(null);
+    setMediaFile(null);
+    if (mediaPreview) URL.revokeObjectURL(mediaPreview);
+    setMediaPreview(null);
+    setUploadProgress(0);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
+    const maxMB = mediaType === "clip" ? 100 : 10;
+    if (file.size > maxMB * 1024 * 1024) {
+      toast({ title: `File too large`, description: `Max ${maxMB}MB allowed`, variant: "destructive" });
+      return;
+    }
+    setMediaFile(file);
+    setMediaPreview(URL.createObjectURL(file));
   };
 
-  const handleRemoveImage = () => {
-    setImageFile(null);
-    if (imagePreview) URL.revokeObjectURL(imagePreview);
-    setImagePreview(null);
+  const handleRemoveMedia = () => {
+    setMediaFile(null);
+    if (mediaPreview) URL.revokeObjectURL(mediaPreview);
+    setMediaPreview(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleTabSwitch = (tab: "image" | "clip") => {
+    setMediaType(tab);
+    handleRemoveMedia();
   };
 
   const handleSubmit = async () => {
-    if (!imageFile) { toast({ title: "Select an image", variant: "destructive" }); return; }
+    if (!mediaFile) {
+      toast({ title: `Select a ${mediaType === "clip" ? "video clip" : "photo"}`, variant: "destructive" });
+      return;
+    }
     setIsSubmitting(true);
+    setUploadProgress(10);
     try {
-      const imageUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(imageFile);
+      const formData = new FormData();
+      formData.append("file", mediaFile);
+      formData.append("context", mediaType === "clip" ? "clip" : "general");
+
+      const token = localStorage.getItem("token") || sessionStorage.getItem("token");
+      setUploadProgress(30);
+      const uploadRes = await fetch("/api/storage/uploads/file", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
       });
-      await customFetch("/api/posts", { method: "POST", body: JSON.stringify({ imageUrl, caption: caption.trim() || null }) });
-      toast({ title: "Posted!" });
+      if (!uploadRes.ok) {
+        const err = await uploadRes.json().catch(() => ({}));
+        throw new Error(err.error || "Upload failed");
+      }
+      const { objectPath } = await uploadRes.json();
+      setUploadProgress(80);
+      await customFetch("/api/posts", {
+        method: "POST",
+        body: JSON.stringify({ imageUrl: objectPath, mediaType, caption: caption.trim() || null }),
+      });
+      setUploadProgress(100);
+      toast({ title: mediaType === "clip" ? "Clip posted!" : "Photo posted!" });
       reset();
       setOpen(false);
       onSuccess();
     } catch (err: any) {
-      toast({ title: "Error", description: err?.data?.error || "Failed to post", variant: "destructive" });
+      toast({ title: "Error", description: err?.message || err?.data?.error || "Failed to post", variant: "destructive" });
     } finally {
       setIsSubmitting(false);
+      setUploadProgress(0);
     }
   };
 
   if (!user || user.role !== "player") return null;
+
+  const accept = mediaType === "clip" ? "video/mp4,video/webm,video/quicktime" : "image/jpeg,image/png,image/webp";
 
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
@@ -292,48 +328,75 @@ export function SharePostDialog({ onSuccess }: { onSuccess: () => void }) {
           </DialogTitle>
         </DialogHeader>
         <div className="overflow-y-auto flex-1 px-4 pb-4 space-y-4">
-          {/* Image / Clips tab toggle */}
           <div className="flex gap-1 bg-secondary/50 rounded-xl p-1">
             <button
-              onClick={() => { setMediaType("image"); handleRemoveImage(); }}
+              onClick={() => handleTabSwitch("image")}
               className={cn("flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-sm font-medium transition-all", mediaType === "image" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
             >
               <ImageIcon className="w-3.5 h-3.5" /> Image
             </button>
             <button
-              onClick={() => { setMediaType("clip"); handleRemoveImage(); }}
+              onClick={() => handleTabSwitch("clip")}
               className={cn("flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-sm font-medium transition-all", mediaType === "clip" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
             >
               <Clapperboard className="w-3.5 h-3.5" /> Clips
             </button>
           </div>
 
-          <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageSelect} />
+          <input key={mediaType} ref={fileInputRef} type="file" accept={accept} className="hidden" onChange={handleFileSelect} />
 
-          {mediaType === "image" ? (
-            <div className="w-full flex flex-col items-center gap-3 border-2 border-dashed border-border rounded-xl py-10 relative overflow-hidden">
-              <div className="absolute inset-0 bg-primary/5" />
-              <ImageIcon className="w-8 h-8 text-muted-foreground relative z-10" />
-              <span className="text-sm font-medium text-muted-foreground relative z-10">Image Sharing</span>
-              <span className="text-xs text-primary/70 font-semibold border border-primary/30 bg-primary/10 rounded-full px-3 py-1 relative z-10">Coming Soon</span>
-              <span className="text-xs text-muted-foreground/60 text-center px-6 relative z-10">Image support is on the way — stay tuned!</span>
+          {mediaFile && mediaPreview ? (
+            <div className="w-full rounded-xl overflow-hidden relative bg-black aspect-video">
+              {mediaType === "clip" ? (
+                <video src={mediaPreview} className="w-full h-full object-contain" controls playsInline />
+              ) : (
+                <img src={mediaPreview} alt="Preview" className="w-full h-full object-cover" />
+              )}
+              <button
+                onClick={handleRemoveMedia}
+                className="absolute top-2 right-2 bg-black/60 backdrop-blur-sm rounded-full p-1.5 text-white hover:bg-black/80 transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
           ) : (
-            <div className="w-full flex flex-col items-center gap-3 border-2 border-dashed border-border rounded-xl py-10 relative overflow-hidden">
-              <div className="absolute inset-0 bg-primary/5" />
-              <Clapperboard className="w-8 h-8 text-muted-foreground relative z-10" />
-              <span className="text-sm font-medium text-muted-foreground relative z-10">Clips</span>
-              <span className="text-xs text-primary/70 font-semibold border border-primary/30 bg-primary/10 rounded-full px-3 py-1 relative z-10">Coming Soon</span>
-              <span className="text-xs text-muted-foreground/60 text-center px-6 relative z-10">Video clips support is on the way — stay tuned!</span>
-            </div>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="w-full flex flex-col items-center gap-3 border-2 border-dashed border-border hover:border-primary/50 rounded-xl py-10 relative overflow-hidden transition-colors group"
+            >
+              <div className="absolute inset-0 bg-primary/5 group-hover:bg-primary/10 transition-colors" />
+              {mediaType === "clip" ? (
+                <Clapperboard className="w-8 h-8 text-muted-foreground group-hover:text-primary transition-colors relative z-10" />
+              ) : (
+                <ImageIcon className="w-8 h-8 text-muted-foreground group-hover:text-primary transition-colors relative z-10" />
+              )}
+              <span className="text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors relative z-10">
+                {mediaType === "clip" ? "Tap to select a video clip" : "Tap to select a photo"}
+              </span>
+              <span className="text-xs text-muted-foreground/60 relative z-10">
+                {mediaType === "clip" ? "MP4, WebM, MOV • max 100MB" : "JPG, PNG, WebP • max 10MB"}
+              </span>
+            </button>
           )}
 
           <div className="space-y-1.5">
             <Label>Caption <span className="text-muted-foreground font-normal">(optional)</span></Label>
             <Textarea placeholder="Say something about this moment..." value={caption} onChange={(e) => setCaption(e.target.value)} rows={2} className="resize-none" />
           </div>
-          <Button className="w-full" disabled={true}>
-            Coming Soon
+
+          {isSubmitting && uploadProgress > 0 && (
+            <div className="space-y-1">
+              <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
+                <div className="h-full bg-primary rounded-full transition-all duration-300" style={{ width: `${uploadProgress}%` }} />
+              </div>
+              <p className="text-xs text-muted-foreground text-center">
+                {uploadProgress < 50 ? "Uploading..." : uploadProgress < 90 ? "Processing..." : "Almost done..."}
+              </p>
+            </div>
+          )}
+
+          <Button className="w-full" onClick={handleSubmit} disabled={isSubmitting || !mediaFile}>
+            {isSubmitting ? "Posting..." : `Post ${mediaType === "clip" ? "Clip" : "Photo"}`}
           </Button>
         </div>
       </DialogContent>

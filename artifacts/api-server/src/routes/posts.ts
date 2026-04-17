@@ -18,6 +18,7 @@ router.get("/posts", requireAuth, async (req: Request, res: Response) => {
     id: postsTable.id,
     userId: postsTable.userId,
     imageUrl: postsTable.imageUrl,
+    mediaType: postsTable.mediaType,
     caption: postsTable.caption,
     createdAt: postsTable.createdAt,
     userName: usersTable.name,
@@ -71,11 +72,12 @@ router.post("/posts", requireAuth, async (req: Request, res: Response) => {
     return;
   }
 
-  const { imageUrl, caption } = req.body;
+  const { imageUrl, mediaType, caption } = req.body;
   if (!imageUrl) {
     res.status(400).json({ error: "imageUrl is required" });
     return;
   }
+  const resolvedMediaType = mediaType === "clip" ? "clip" : "image";
 
   const currentSilver = user.silverCoins ?? 0;
   if (currentSilver < POST_COST_SILVER) {
@@ -93,6 +95,7 @@ router.post("/posts", requireAuth, async (req: Request, res: Response) => {
     await tx.insert(postsTable).values({
       userId: user.id,
       imageUrl: String(imageUrl).trim(),
+      mediaType: resolvedMediaType,
       caption: caption ? String(caption).trim() : null,
     });
   });
