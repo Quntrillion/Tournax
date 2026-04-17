@@ -1,12 +1,59 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { postsTable, usersTable, postLikesTable, postCommentsTable } from "@workspace/db/schema";
-import { eq, sql, desc, and } from "drizzle-orm";
+import { postsTable, usersTable, postLikesTable, postCommentsTable, postMentionsTable } from "@workspace/db/schema";
+import { eq, sql, desc, and, inArray } from "drizzle-orm";
 import { requireAuth } from "./auth";
 
 const router: IRouter = Router();
 
 const POST_COST_SILVER = 10;
+
+function extractMentions(caption: string | null): string[] {
+  if (!caption) return [];
+  const matches = caption.match(/@([a-zA-Z0-9_]+)/g) || [];
+  return [...new Set(matches.map((m) => m.slice(1).toLowerCase()))];
+}
+
+async function enrichPosts(posts: any[], currentUserId: number) {
+  return Promise.all(posts.map(async (post) => {
+    const [likesResult] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(postLikesTable)
+      .where(eq(postLikesTable.postId, post.id));
+
+    const [commentsResult] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(postCommentsTable)
+      .where(eq(postCommentsTable.postId, post.id));
+
+    let isLiked = false;
+    if (currentUserId) {
+      const [like] = await db
+        .select({ id: postLikesTable.id })
+        .from(postLikesTable)
+        .where(and(eq(postLikesTable.postId, post.id), eq(postLikesTable.userId, currentUserId)));
+      isLiked = !!like;
+    }
+
+    const mentionRows = await db
+      .select({ handle: usersTable.handle, name: usersTable.name })
+      .from(postMentionsTable)
+      .leftJoin(usersTable, eq(postMentionsTable.mentionedUserId, usersTable.id))
+      .where(eq(postMentionsTable.postId, post.id));
+
+    const isMentioned = mentionRows.some((m) => m.handle && currentUserId
+      ? mentionRows.find((r) => r.handle)
+      : false);
+
+    return {
+      ...post,
+      likesCount: likesResult?.count ?? 0,
+      commentsCount: commentsResult?.count ?? 0,
+      isLiked,
+      mentionedHandles: mentionRows.map((m) => m.handle).filter(Boolean),
+    };
+  }));
+}
 
 router.get("/posts", requireAuth, async (req: Request, res: Response) => {
   const limit = Math.min(parseInt((req.query.limit as string) || "20"), 50);
@@ -31,37 +78,42 @@ router.get("/posts", requireAuth, async (req: Request, res: Response) => {
     .limit(limit)
     .offset(offset);
 
-  const enriched = await Promise.all(posts.map(async (post) => {
-    const [likesResult] = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(postLikesTable)
-      .where(eq(postLikesTable.postId, post.id));
+  const enriched = await enrichPosts(posts, currentUser?.id);
+  res.json(enriched);
+});
 
-    const [commentsResult] = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(postCommentsTable)
-      .where(eq(postCommentsTable.postId, post.id));
+router.get("/posts/mentions", requireAuth, async (req: Request, res: Response) => {
+  const currentUser = (req as any).user;
+  const limit = Math.min(parseInt((req.query.limit as string) || "20"), 50);
 
-    let isLiked = false;
-    if (currentUser?.id) {
-      const [like] = await db
-        .select({ id: postLikesTable.id })
-        .from(postLikesTable)
-        .where(and(
-          eq(postLikesTable.postId, post.id),
-          eq(postLikesTable.userId, currentUser.id),
-        ));
-      isLiked = !!like;
-    }
+  const mentionRows = await db
+    .select({ postId: postMentionsTable.postId })
+    .from(postMentionsTable)
+    .where(eq(postMentionsTable.mentionedUserId, currentUser.id));
 
-    return {
-      ...post,
-      likesCount: likesResult?.count ?? 0,
-      commentsCount: commentsResult?.count ?? 0,
-      isLiked,
-    };
-  }));
+  if (mentionRows.length === 0) {
+    res.json([]);
+    return;
+  }
 
+  const postIds = mentionRows.map((r) => r.postId);
+  const posts = await db.select({
+    id: postsTable.id,
+    userId: postsTable.userId,
+    imageUrl: postsTable.imageUrl,
+    mediaType: postsTable.mediaType,
+    caption: postsTable.caption,
+    createdAt: postsTable.createdAt,
+    userName: usersTable.name,
+    userHandle: usersTable.handle,
+    userAvatar: usersTable.avatar,
+  }).from(postsTable)
+    .leftJoin(usersTable, eq(postsTable.userId, usersTable.id))
+    .where(inArray(postsTable.id, postIds))
+    .orderBy(desc(postsTable.createdAt))
+    .limit(limit);
+
+  const enriched = await enrichPosts(posts, currentUser.id);
   res.json(enriched);
 });
 
@@ -78,10 +130,12 @@ router.post("/posts", requireAuth, async (req: Request, res: Response) => {
     return;
   }
   const resolvedMediaType = mediaType === "clip" ? "clip" : "image";
+  const captionStr = caption ? String(caption).trim() : null;
+  const mentionHandles = extractMentions(captionStr);
 
   const currentSilver = user.silverCoins ?? 0;
   if (currentSilver < POST_COST_SILVER) {
-    res.status(400).json({ error: `You need ${POST_COST_SILVER} Silver Coins to post an image. You have ${currentSilver}.` });
+    res.status(400).json({ error: `You need ${POST_COST_SILVER} Silver Coins to post. You have ${currentSilver}.` });
     return;
   }
 
@@ -92,12 +146,27 @@ router.post("/posts", requireAuth, async (req: Request, res: Response) => {
     if (!deductResult.rows || deductResult.rows.length === 0) {
       throw new Error("Insufficient silver coins");
     }
-    await tx.insert(postsTable).values({
+    const [newPost] = await tx.insert(postsTable).values({
       userId: user.id,
       imageUrl: String(imageUrl).trim(),
       mediaType: resolvedMediaType,
-      caption: caption ? String(caption).trim() : null,
-    });
+      caption: captionStr,
+    }).returning({ id: postsTable.id });
+
+    if (mentionHandles.length > 0) {
+      const mentionedUsers = await tx
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(inArray(sql`lower(handle)`, mentionHandles));
+
+      if (mentionedUsers.length > 0) {
+        await tx.insert(postMentionsTable).values(
+          mentionedUsers
+            .filter((u) => u.id !== user.id)
+            .map((u) => ({ postId: newPost.id, mentionedUserId: u.id }))
+        ).onConflictDoNothing();
+      }
+    }
   });
 
   res.json({ success: true, message: `Post shared! ${POST_COST_SILVER} Silver Coins deducted.` });

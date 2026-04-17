@@ -23,3 +23,10 @@ export const postCommentsTable = pgTable("post_comments", {
   content: text("content").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
+
+export const postMentionsTable = pgTable("post_mentions", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id").notNull(),
+  mentionedUserId: integer("mentioned_user_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (t) => [unique().on(t.postId, t.mentionedUserId)]);

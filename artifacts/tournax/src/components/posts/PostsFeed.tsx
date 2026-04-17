@@ -27,6 +27,22 @@ export interface Post {
   likesCount: number;
   commentsCount: number;
   isLiked: boolean;
+  mentionedHandles?: string[];
+}
+
+function renderCaption(caption: string) {
+  const parts = caption.split(/(@[a-zA-Z0-9_]+)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith("@")) {
+      const handle = part.slice(1);
+      return (
+        <a key={i} href={`/profile/${handle}`} className="text-primary font-medium hover:underline">
+          {part}
+        </a>
+      );
+    }
+    return <span key={i}>{part}</span>;
+  });
 }
 
 interface Comment {
@@ -160,7 +176,7 @@ export function PostCard({ post }: { post: Post }) {
 
       {post.caption && (
         <div className="px-4 pt-2.5">
-          <p className="text-sm text-foreground">{post.caption}</p>
+          <p className="text-sm text-foreground">{renderCaption(post.caption)}</p>
         </div>
       )}
 
@@ -457,14 +473,23 @@ function InlinHostCard({ profile }: { profile: UserProfile }) {
 }
 
 export function PostsFeed({ recommendedHosts = [], isLoadingHosts = false, refreshSignal = 0 }: { recommendedHosts?: UserProfile[]; isLoadingHosts?: boolean; refreshSignal?: number }) {
+  const [activeTab, setActiveTab] = useState<"foryou" | "mentions">("foryou");
   const [posts, setPosts] = useState<Post[]>([]);
+  const [mentionPosts, setMentionPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
+  const [mentionsLoading, setMentionsLoading] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     setLoading(true);
     customFetch<Post[]>("/api/posts?limit=20").then(setPosts).catch(() => setPosts([])).finally(() => setLoading(false));
   }, [refreshKey, refreshSignal]);
+
+  useEffect(() => {
+    if (activeTab !== "mentions") return;
+    setMentionsLoading(true);
+    customFetch<Post[]>("/api/posts/mentions").then(setMentionPosts).catch(() => setMentionPosts([])).finally(() => setMentionsLoading(false));
+  }, [activeTab, refreshSignal]);
 
   const feedItems: Array<{ type: "post"; data: Post } | { type: "host"; data: UserProfile }> = [];
   let hostIdx = 0;
@@ -480,23 +505,53 @@ export function PostsFeed({ recommendedHosts = [], isLoadingHosts = false, refre
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground font-medium">Highlights & Clips</p>
-      {loading || isLoadingHosts ? (
-        <div className="space-y-3">{[1, 2].map(i => <Skeleton key={i} className="h-64 rounded-2xl" />)}</div>
-      ) : feedItems.length > 0 ? (
-        <div className="space-y-3">
-          {feedItems.map((item, i) =>
-            item.type === "post"
-              ? <PostCard key={`post-${item.data.id}`} post={item.data as Post} />
-              : <InlinHostCard key={`host-${item.data.id}-${i}`} profile={item.data} />
-          )}
-        </div>
+      <div className="flex gap-1 bg-secondary/50 rounded-xl p-1">
+        <button
+          onClick={() => setActiveTab("foryou")}
+          className={cn("flex-1 py-2 rounded-lg text-sm font-medium transition-all", activeTab === "foryou" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+        >
+          For You
+        </button>
+        <button
+          onClick={() => setActiveTab("mentions")}
+          className={cn("flex-1 py-2 rounded-lg text-sm font-medium transition-all", activeTab === "mentions" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+        >
+          Mentions
+        </button>
+      </div>
+
+      {activeTab === "foryou" ? (
+        loading || isLoadingHosts ? (
+          <div className="space-y-3">{[1, 2].map(i => <Skeleton key={i} className="h-64 rounded-2xl" />)}</div>
+        ) : feedItems.length > 0 ? (
+          <div className="space-y-3">
+            {feedItems.map((item, i) =>
+              item.type === "post"
+                ? <PostCard key={`post-${item.data.id}`} post={item.data as Post} />
+                : <InlinHostCard key={`host-${item.data.id}-${i}`} profile={item.data} />
+            )}
+          </div>
+        ) : (
+          <div className="text-center py-12">
+            <div className="text-4xl mb-3">📸</div>
+            <h3 className="font-semibold text-base mb-1">No posts yet</h3>
+            <p className="text-muted-foreground text-sm">Be the first to share a gaming moment!</p>
+          </div>
+        )
       ) : (
-        <div className="text-center py-12">
-          <div className="text-4xl mb-3">📸</div>
-          <h3 className="font-semibold text-base mb-1">No posts yet</h3>
-          <p className="text-muted-foreground text-sm">Be the first to share a gaming moment!</p>
-        </div>
+        mentionsLoading ? (
+          <div className="space-y-3">{[1, 2].map(i => <Skeleton key={i} className="h-64 rounded-2xl" />)}</div>
+        ) : mentionPosts.length > 0 ? (
+          <div className="space-y-3">
+            {mentionPosts.map((post) => <PostCard key={post.id} post={post} />)}
+          </div>
+        ) : (
+          <div className="text-center py-12">
+            <div className="text-4xl mb-3">🏷️</div>
+            <h3 className="font-semibold text-base mb-1">No mentions yet</h3>
+            <p className="text-muted-foreground text-sm">When someone tags you with @{" "}in a post, it'll appear here.</p>
+          </div>
+        )
       )}
     </div>
   );
