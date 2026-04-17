@@ -8,7 +8,7 @@ import { requireAuth } from "./auth";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
 
 const uploadProfiles = {
   receipt: {
@@ -31,6 +31,10 @@ const uploadProfiles = {
     maxBytes: 5 * 1024 * 1024,
     mimeTypes: ["image/jpeg", "image/png", "image/webp"],
   },
+  clip: {
+    maxBytes: 100 * 1024 * 1024,
+    mimeTypes: ["video/mp4", "video/webm", "video/quicktime"],
+  },
 } as const;
 
 type UploadContext = keyof typeof uploadProfiles;
@@ -45,6 +49,15 @@ function detectMimeType(buffer: Buffer): string | null {
   if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
   if (buffer.length >= 12 && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP") return "image/webp";
   if (buffer.length >= 4 && buffer.subarray(0, 4).toString("ascii") === "%PDF") return "application/pdf";
+  if (buffer.length >= 4 && buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3) return "video/webm";
+  if (buffer.length >= 12) {
+    const ftyp = buffer.subarray(4, 8).toString("ascii");
+    if (ftyp === "ftyp") {
+      const brand = buffer.subarray(8, 12).toString("ascii");
+      if (brand === "qt  ") return "video/quicktime";
+      return "video/mp4";
+    }
+  }
   return null;
 }
 
@@ -57,6 +70,8 @@ function hasSuspiciousPayload(buffer: Buffer, mimeType: string): boolean {
   return false;
 }
 
+const VIDEO_MIMES = new Set(["video/mp4", "video/webm", "video/quicktime"]);
+
 function validateUploadedFile(file: Express.Multer.File, context: UploadContext): { ok: true; mimeType: string } | { ok: false; status: number; error: string } {
   const profile = uploadProfiles[context];
   const claimedMime = (file.mimetype || "").toLowerCase();
@@ -68,6 +83,12 @@ function validateUploadedFile(file: Express.Multer.File, context: UploadContext)
     return { ok: false, status: 415, error: "Unsupported file type" };
   }
   const detectedMime = detectMimeType(file.buffer);
+  if (VIDEO_MIMES.has(claimedMime)) {
+    if (!detectedMime || !VIDEO_MIMES.has(detectedMime)) {
+      return { ok: false, status: 415, error: "File content does not match the selected file type" };
+    }
+    return { ok: true, mimeType: claimedMime };
+  }
   if (!detectedMime || detectedMime !== claimedMime) {
     return { ok: false, status: 415, error: "File content does not match the selected file type" };
   }
