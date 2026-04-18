@@ -21,7 +21,7 @@ import { useAuth } from "@/contexts/useAuth";
 import { SharePostDialog, PostCard } from "@/components/posts/PostsFeed";
 import type { Post } from "@/components/posts/PostsFeed";
 
-type FeedTab = "foryou" | "clips" | "live" | "players";
+type FeedTab = "foryou" | "clips" | "live";
 
 interface StreamPost extends Post {
   streamUrl?: string;
@@ -408,8 +408,7 @@ function PlayerCard({ profile }: { profile: UserProfile }) {
   return <Link href={`/profile/${profile.handle}`}>{card}</Link>;
 }
 
-function PlayersFeed() {
-  const [search, setSearch] = useState("");
+function PlayersFeed({ search }: { search: string }) {
   const { data, isLoading } = useExploreUsers(
     { search: search || undefined },
     { query: { staleTime: 30000 } as any }
@@ -421,18 +420,7 @@ function PlayersFeed() {
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
-          type="search"
-          placeholder="Search players, hosts..."
-          className="pl-9"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
-
+    <div className="space-y-2">
       {isLoading ? (
         <div className="space-y-2">
           {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-16 rounded-2xl" />)}
@@ -460,13 +448,13 @@ const TABS: { id: FeedTab; label: string; icon: React.ReactNode }[] = [
   { id: "foryou", label: "For You", icon: <Flame className="w-3.5 h-3.5" /> },
   { id: "clips", label: "Clips", icon: <Clapperboard className="w-3.5 h-3.5" /> },
   { id: "live", label: "Live", icon: <Radio className="w-3.5 h-3.5" /> },
-  { id: "players", label: "Players", icon: <Users className="w-3.5 h-3.5" /> },
 ];
 
 export default function FeedPage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<FeedTab>("foryou");
   const [refreshSignal, setRefreshSignal] = useState(0);
+  const [search, setSearch] = useState("");
 
   const refresh = useCallback(() => setRefreshSignal(s => s + 1), []);
 
@@ -489,37 +477,57 @@ export default function FeedPage() {
             </div>
           </div>
 
-          <div className="flex gap-0.5 px-4 pb-0">
-            {TABS.map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={cn(
-                  "flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold transition-all border-b-2",
-                  activeTab === tab.id
-                    ? "text-primary border-primary"
-                    : "text-muted-foreground border-transparent hover:text-foreground"
-                )}
-              >
-                {tab.id === "live" ? (
-                  <span className="relative flex items-center gap-1">
-                    {tab.icon}
-                    {tab.label}
-                    <span className="absolute -top-0.5 -right-2 w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-1">{tab.icon}{tab.label}</span>
-                )}
-              </button>
-            ))}
+          <div className="px-4 pb-2">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input
+                type="search"
+                placeholder="Search players, hosts..."
+                className="pl-9 h-9 text-sm"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
           </div>
+
+          {!search && (
+            <div className="flex gap-0.5 px-4 pb-0">
+              {TABS.map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={cn(
+                    "flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold transition-all border-b-2",
+                    activeTab === tab.id
+                      ? "text-primary border-primary"
+                      : "text-muted-foreground border-transparent hover:text-foreground"
+                  )}
+                >
+                  {tab.id === "live" ? (
+                    <span className="relative flex items-center gap-1">
+                      {tab.icon}
+                      {tab.label}
+                      <span className="absolute -top-0.5 -right-2 w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1">{tab.icon}{tab.label}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex-1 px-4 py-4">
-          {activeTab === "foryou" && <MainFeed refreshSignal={refreshSignal} />}
-          {activeTab === "clips" && <ClipsFeed refreshSignal={refreshSignal} />}
-          {activeTab === "live" && <LiveFeed refreshSignal={refreshSignal} />}
-          {activeTab === "players" && <PlayersFeed />}
+          {search ? (
+            <PlayersFeed search={search} />
+          ) : (
+            <>
+              {activeTab === "foryou" && <MainFeed refreshSignal={refreshSignal} />}
+              {activeTab === "clips" && <ClipsFeed refreshSignal={refreshSignal} />}
+              {activeTab === "live" && <LiveFeed refreshSignal={refreshSignal} />}
+            </>
+          )}
         </div>
       </div>
     </AppLayout>
