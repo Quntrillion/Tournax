@@ -262,7 +262,7 @@ export function SharePostDialog({ onSuccess }: { onSuccess: () => void }) {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const maxMB = mediaType === "clip" ? 100 : 10;
+    const maxMB = mediaType === "clip" ? 30 : 10;
     if (file.size > maxMB * 1024 * 1024) {
       toast({ title: `File too large`, description: `Max ${maxMB}MB allowed`, variant: "destructive" });
       return;
@@ -295,18 +295,11 @@ export function SharePostDialog({ onSuccess }: { onSuccess: () => void }) {
       formData.append("file", mediaFile);
       formData.append("context", mediaType === "clip" ? "clip" : "general");
 
-      const token = localStorage.getItem("token") || sessionStorage.getItem("token");
       setUploadProgress(30);
-      const uploadRes = await fetch("/api/storage/uploads/file", {
+      const { objectPath } = await customFetch<{ objectPath: string }>("/api/storage/uploads/file", {
         method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: formData,
       });
-      if (!uploadRes.ok) {
-        const err = await uploadRes.json().catch(() => ({}));
-        throw new Error(err.error || "Upload failed");
-      }
-      const { objectPath } = await uploadRes.json();
       setUploadProgress(80);
       await customFetch("/api/posts", {
         method: "POST",
@@ -390,7 +383,7 @@ export function SharePostDialog({ onSuccess }: { onSuccess: () => void }) {
                 {mediaType === "clip" ? "Tap to select a video clip" : "Tap to select a photo"}
               </span>
               <span className="text-xs text-muted-foreground/60 relative z-10">
-                {mediaType === "clip" ? "MP4, WebM, MOV • max 100MB" : "JPG, PNG, WebP • max 10MB"}
+                {mediaType === "clip" ? "MP4, WebM, MOV • max 30MB" : "JPG, PNG, WebP • max 10MB"}
               </span>
             </button>
           )}

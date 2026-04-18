@@ -8,7 +8,7 @@ import { requireAuth } from "./auth";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 30 * 1024 * 1024 } });
 
 const uploadProfiles = {
   receipt: {
@@ -32,7 +32,7 @@ const uploadProfiles = {
     mimeTypes: ["image/jpeg", "image/png", "image/webp"],
   },
   clip: {
-    maxBytes: 100 * 1024 * 1024,
+    maxBytes: 30 * 1024 * 1024,
     mimeTypes: ["video/mp4", "video/webm", "video/quicktime"],
   },
 } as const;
