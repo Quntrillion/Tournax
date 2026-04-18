@@ -38,6 +38,17 @@ const DEFAULT_ACCOUNTS = [
     avatar: "👑",
     role: "admin" as const,
   },
+  {
+    email: "player@tournax.com",
+    password: "Player@123",
+    name: "Demo Player",
+    handle: "demo_player",
+    avatar: "🎮",
+    role: "player" as const,
+    game: "BGMI",
+    isEsportsPlayer: true,
+    balance: "500",
+  },
 ];
 
 const DEFAULT_GAMES = [
