@@ -62,6 +62,7 @@ export const usersTable = pgTable("users", {
   lftRole: text("lft_role"),
   elo: integer("elo").notNull().default(1000),
   eloTier: text("elo_tier").notNull().default("Bronze"),
+  earlyBird: boolean("early_bird").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

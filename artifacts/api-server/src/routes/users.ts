@@ -679,6 +679,7 @@ router.get("/users/:handle", requireAuth, async (req: Request, res: Response) =>
     state: user.state ?? null,
     loginStreak: user.loginStreak ?? 0,
     maxStreak: user.maxStreak ?? 0,
+    earlyBird: user.earlyBird ?? false,
     upcomingMatches: upcomingMatches.map(m => ({
       id: m.id, code: m.code, game: m.game, mode: m.mode, teamSize: m.teamSize,
       entryFee: parseFloat(m.entryFee as string), showcasePrizePool: parseFloat(m.showcasePrizePool as string),

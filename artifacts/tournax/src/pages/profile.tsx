@@ -1692,6 +1692,11 @@ function OwnProfile() {
                     <ShieldCheck className="w-3 h-3 shrink-0" /> Esports
                   </span>
                 )}
+                {(user as any).earlyBird && (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold bg-gradient-to-r from-amber-500/20 to-yellow-500/20 text-amber-400 border border-amber-500/40 rounded-full px-2.5 py-0.5">
+                    🐣 Early Bird
+                  </span>
+                )}
                 {(user as any).isLFT && (
                   <span className="inline-flex items-center gap-1 text-xs font-bold bg-yellow-500/15 text-yellow-400 border border-yellow-500/30 rounded-full px-2.5 py-0.5">
                     <Users className="w-3 h-3 shrink-0" /> LFT{(user as any).lftRole ? ` · ${(user as any).lftRole}` : ""}
@@ -2012,6 +2017,11 @@ function PublicProfile({ handle }: { handle: string }) {
                 {isEsports && (
                   <span className="esports-badge inline-flex items-center gap-1 text-xs font-bold rounded-full px-2.5 py-0.5">
                     <ShieldCheck className="w-3 h-3 shrink-0" /> Esports
+                  </span>
+                )}
+                {(profile as any).earlyBird && (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold bg-gradient-to-r from-amber-500/20 to-yellow-500/20 text-amber-400 border border-amber-500/40 rounded-full px-2.5 py-0.5">
+                    🐣 Early Bird
                   </span>
                 )}
                 {(profile as any).isLFT && (

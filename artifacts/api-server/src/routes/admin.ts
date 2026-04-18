@@ -93,6 +93,7 @@ router.get("/admin/players", requireAdmin, async (req: Request, res: Response) =
     return {
       id: p.id, name: p.name, email: p.email, uid: p.gameUid, handle: p.handle,
       balance: parseFloat(p.balance as string), status: p.status, matchesPlayed: participations.length,
+      earlyBird: p.earlyBird ?? false,
     };
   }));
   res.json(result);
@@ -558,6 +559,44 @@ router.post("/admin/settings", requireAdmin, async (req: Request, res: Response)
   }
   saveSettings(settings);
   res.json({ success: true, settings });
+});
+
+// ─── Early Bird Badge ─────────────────────────────────────────────────────────
+const EARLY_BIRD_LIMIT = 100;
+
+router.get("/admin/early-bird/count", requireAdmin, async (req: Request, res: Response) => {
+  const [{ count }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(usersTable)
+    .where(eq(usersTable.earlyBird, true));
+  res.json({ count, limit: EARLY_BIRD_LIMIT, remaining: EARLY_BIRD_LIMIT - count });
+});
+
+router.post("/admin/players/:id/early-bird", requireAdmin, async (req: Request, res: Response) => {
+  const playerId = parseInt(req.params.id);
+  const [player] = await db.select({ id: usersTable.id, role: usersTable.role, earlyBird: usersTable.earlyBird, name: usersTable.name })
+    .from(usersTable).where(eq(usersTable.id, playerId));
+  if (!player) { res.status(404).json({ error: "Player not found" }); return; }
+  if (player.role !== "player") { res.status(400).json({ error: "Only players can receive the Early Bird badge" }); return; }
+  if (player.earlyBird) { res.status(400).json({ error: "Player already has the Early Bird badge" }); return; }
+
+  const [{ count }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(usersTable)
+    .where(eq(usersTable.earlyBird, true));
+  if (count >= EARLY_BIRD_LIMIT) {
+    res.status(400).json({ error: `Early Bird limit of ${EARLY_BIRD_LIMIT} has been reached` });
+    return;
+  }
+
+  await db.update(usersTable).set({ earlyBird: true }).where(eq(usersTable.id, playerId));
+  res.json({ success: true, message: `Early Bird badge granted to ${player.name || "player"}` });
+});
+
+router.delete("/admin/players/:id/early-bird", requireAdmin, async (req: Request, res: Response) => {
+  const playerId = parseInt(req.params.id);
+  await db.update(usersTable).set({ earlyBird: false }).where(eq(usersTable.id, playerId));
+  res.json({ success: true });
 });
 
 // ─── Banned Users ─────────────────────────────────────────────────────────────

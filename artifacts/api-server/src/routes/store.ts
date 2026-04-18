@@ -20,13 +20,16 @@ router.get("/store/items", requireAuth, async (req: Request, res: Response) => {
   const ownedSet = new Set(owned.map((o) => o.itemId));
 
   const [userData] = await db
-    .select({ equippedFrame: usersTable.equippedFrame, equippedBadge: usersTable.equippedBadge, equippedHandleColor: usersTable.equippedHandleColor, profileAnimation: usersTable.profileAnimation })
+    .select({ equippedFrame: usersTable.equippedFrame, equippedBadge: usersTable.equippedBadge, equippedHandleColor: usersTable.equippedHandleColor, profileAnimation: usersTable.profileAnimation, earlyBird: usersTable.earlyBird })
     .from(usersTable)
     .where(eq(usersTable.id, user.id));
 
+  const isEarlyBird = userData?.earlyBird ?? false;
+
   res.json({
     items: STORE_ITEMS,
-    owned: Array.from(ownedSet),
+    owned: isEarlyBird ? STORE_ITEMS.map(i => i.id) : Array.from(ownedSet),
+    isEarlyBird,
     equipped: {
       frame: userData?.equippedFrame ?? null,
       badge: userData?.equippedBadge ?? null,
@@ -56,7 +59,14 @@ router.post("/store/buy/:itemId", requireAuth, async (req: Request, res: Respons
     return;
   }
 
-  const [freshUser] = await db.select({ balance: usersTable.balance }).from(usersTable).where(eq(usersTable.id, user.id));
+  const [freshUser] = await db.select({ balance: usersTable.balance, earlyBird: usersTable.earlyBird }).from(usersTable).where(eq(usersTable.id, user.id));
+
+  if (freshUser?.earlyBird) {
+    await db.insert(userCosmeticsTable).values({ userId: user.id, itemId: item.id, category: item.category });
+    res.json({ success: true, message: `${item.name} unlocked for free! (Early Bird perk 🐣)`, item });
+    return;
+  }
+
   if ((freshUser?.balance ?? 0) < item.cost) {
     res.status(400).json({ error: `Not enough TournaX Coins. You need ${item.cost}, you have ${Math.floor(freshUser?.balance ?? 0)}.` });
     return;

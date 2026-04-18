@@ -24,6 +24,7 @@ interface CosmeticItem {
 interface StoreData {
   items: CosmeticItem[];
   owned: string[];
+  isEarlyBird: boolean;
   equipped: { frame: string | null; badge: string | null; handle_color: string | null; banner_animation: string | null };
 }
 
@@ -478,7 +479,8 @@ export default function StorePage() {
   const colors = storeData?.items.filter(i => i.category === "handle_color") ?? [];
   const banners = storeData?.items.filter(i => i.category === "banner_animation") ?? [];
   const isHostOrAdmin = user?.role === "host" || user?.role === "admin";
-  const owned = isHostOrAdmin
+  const isEarlyBird = storeData?.isEarlyBird ?? false;
+  const owned = (isHostOrAdmin || isEarlyBird)
     ? new Set(storeData?.items.map(i => i.id) ?? [])
     : new Set(storeData?.owned ?? []);
   const equipped = storeData?.equipped ?? { frame: null, badge: null, handle_color: null, banner_animation: null };
@@ -513,7 +515,7 @@ export default function StorePage() {
           <div className="flex-1">
             <div className="font-semibold text-sm">Cosmetics Store</div>
             <div className="text-xs text-muted-foreground">
-              {isHostOrAdmin ? "All cosmetics unlocked for hosts" : "Spend TournaX Coins on exclusive cosmetics"}
+              {isEarlyBird ? "🐣 Early Bird — all items FREE!" : isHostOrAdmin ? "All cosmetics unlocked for hosts" : "Spend TournaX Coins on exclusive cosmetics"}
             </div>
           </div>
           <div className="flex items-center gap-1.5 bg-primary/10 border border-primary/25 rounded-xl px-3 py-1.5">

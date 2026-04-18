@@ -405,6 +405,7 @@ export interface AdminPlayer {
   balance: number;
   status: AdminPlayerStatus;
   matchesPlayed: number;
+  earlyBird: boolean;
 }
 
 export type FinanceRequestStatus =
