@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRoute, useLocation } from "wouter";
-import { Users, Gift, Clock, Shield, Copy, Check, Trash2, AlertTriangle, Gamepad2, Hash, Swords, Calendar, Star, ChevronRight, BellRing, Trophy, Tv2, ExternalLink, ListChecks, MessageSquare, Send, KeyRound, Info, UserCheck } from "lucide-react";
+import { Users, Gift, Clock, Shield, Copy, Check, Trash2, AlertTriangle, Gamepad2, Hash, Swords, Calendar, Star, ChevronRight, BellRing, Trophy, Tv2, ExternalLink, ListChecks, MessageSquare, Send, KeyRound, Info, UserCheck, Play, X } from "lucide-react";
 import { GoldCoin, GoldCoinIcon } from "@/components/ui/Coins";
 import {
   useGetMatch, useJoinMatch, useGetMatchPlayers, useUpdateRoomCredentials,
@@ -18,6 +18,101 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+
+function getEmbedUrl(streamLink: string): string | null {
+  try {
+    const url = new URL(streamLink);
+    const host = url.hostname.replace("www.", "");
+
+    if (host === "youtube.com" || host === "youtu.be") {
+      let videoId: string | null = null;
+      if (host === "youtu.be") {
+        videoId = url.pathname.slice(1);
+      } else if (url.pathname.startsWith("/live/")) {
+        videoId = url.pathname.replace("/live/", "");
+      } else if (url.searchParams.get("v")) {
+        videoId = url.searchParams.get("v");
+      } else if (url.pathname.startsWith("/embed/")) {
+        return streamLink;
+      }
+      if (videoId) return `https://www.youtube.com/embed/${videoId}?autoplay=1`;
+    }
+
+    if (host === "twitch.tv") {
+      const channel = url.pathname.slice(1);
+      const parent = window.location.hostname;
+      return `https://player.twitch.tv/?channel=${channel}&parent=${parent}&autoplay=true`;
+    }
+  } catch {}
+  return null;
+}
+
+function LiveStreamPlayer({ streamLink }: { streamLink: string }) {
+  const [playing, setPlaying] = useState(false);
+  const embedUrl = getEmbedUrl(streamLink);
+
+  if (!embedUrl) {
+    return (
+      <a
+        href={streamLink}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center gap-2 w-full bg-red-500/10 border border-red-500/25 rounded-2xl px-4 py-3 hover:bg-red-500/15 transition-colors"
+      >
+        <Tv2 className="w-4 h-4 text-red-400 shrink-0" />
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-semibold text-red-400">Live Stream Available</p>
+          <p className="text-[11px] text-muted-foreground truncate">{streamLink}</p>
+        </div>
+        <ExternalLink className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+      </a>
+    );
+  }
+
+  return (
+    <div className="bg-red-500/10 border border-red-500/25 rounded-2xl overflow-hidden">
+      {!playing ? (
+        <button
+          onClick={() => setPlaying(true)}
+          className="flex items-center gap-2 w-full px-4 py-3 hover:bg-red-500/15 transition-colors"
+        >
+          <div className="w-8 h-8 rounded-full bg-red-500 flex items-center justify-center shrink-0 animate-pulse">
+            <Play className="w-4 h-4 text-white fill-white ml-0.5" />
+          </div>
+          <div className="flex-1 min-w-0 text-left">
+            <p className="text-xs font-semibold text-red-400">🔴 Live Stream — Tap to Watch</p>
+            <p className="text-[11px] text-muted-foreground truncate">{streamLink}</p>
+          </div>
+          <span className="text-[10px] bg-red-500 text-white font-bold px-2 py-0.5 rounded-full shrink-0">LIVE</span>
+        </button>
+      ) : (
+        <div>
+          <div className="flex items-center justify-between px-4 py-2 border-b border-red-500/20">
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+              <span className="text-xs font-semibold text-red-400">LIVE</span>
+            </div>
+            <button
+              onClick={() => setPlaying(false)}
+              className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="w-full aspect-video">
+            <iframe
+              src={embedUrl}
+              className="w-full h-full"
+              allow="autoplay; fullscreen; picture-in-picture"
+              allowFullScreen
+              title="Live Stream"
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -922,19 +1017,7 @@ export default function MatchDetailPage() {
 
           {/* Stream link */}
           {(match as any).streamLink && (
-            <a
-              href={(match as any).streamLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 w-full bg-red-500/10 border border-red-500/25 rounded-2xl px-4 py-3 hover:bg-red-500/15 transition-colors"
-            >
-              <Tv2 className="w-4 h-4 text-red-400 shrink-0" />
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-red-400">Live Stream Available</p>
-                <p className="text-[11px] text-muted-foreground truncate">{(match as any).streamLink}</p>
-              </div>
-              <ExternalLink className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            </a>
+            <LiveStreamPlayer streamLink={(match as any).streamLink} />
           )}
 
           {/* Rules */}
