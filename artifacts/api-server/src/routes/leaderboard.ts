@@ -47,7 +47,8 @@ router.get("/leaderboard", requireAuth, async (req: Request, res: Response) => {
   }
   const userWhere = userConditions.length === 1 ? userConditions[0] : and(...userConditions);
 
-  if (type === "trust") {
+  if (type === "trust" || type === "elo") {
+    const orderCol = type === "elo" ? usersTable.elo : usersTable.trustScore;
     const rows = await db
       .select({
         id: usersTable.id,
@@ -59,12 +60,14 @@ router.get("/leaderboard", requireAuth, async (req: Request, res: Response) => {
         city: usersTable.city,
         trustScore: usersTable.trustScore,
         trustTier: usersTable.trustTier,
+        elo: usersTable.elo,
+        eloTier: usersTable.eloTier,
         paidMatchesPlayed: usersTable.paidMatchesPlayed,
         tournamentWins: usersTable.tournamentWins,
       })
       .from(usersTable)
       .where(userWhere)
-      .orderBy(sql`${usersTable.trustScore} DESC`)
+      .orderBy(sql`${orderCol} DESC`)
       .limit(50);
 
     res.json(
@@ -91,6 +94,8 @@ router.get("/leaderboard", requireAuth, async (req: Request, res: Response) => {
       city: usersTable.city,
       trustScore: usersTable.trustScore,
       trustTier: usersTable.trustTier,
+      elo: usersTable.elo,
+      eloTier: usersTable.eloTier,
       totalMatches: sql<number>`count(${matchParticipantsTable.id})::int`,
       wins: sql<number>`count(case when ${matchParticipantsTable.rank} = 1 then 1 end)::int`,
       totalEarnings: sql<number>`coalesce(sum(${matchParticipantsTable.reward}::numeric), 0)`,
@@ -108,6 +113,8 @@ router.get("/leaderboard", requireAuth, async (req: Request, res: Response) => {
       usersTable.city,
       usersTable.trustScore,
       usersTable.trustTier,
+      usersTable.elo,
+      usersTable.eloTier,
     );
 
   let sorted;

@@ -4,7 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { customFetch } from "@workspace/api-client-react";
 import { useQuery } from "@tanstack/react-query";
-import { Trophy, Swords, DollarSign, Medal, MapPin, Gamepad2 } from "lucide-react";
+import { Trophy, Swords, DollarSign, Medal, MapPin, Gamepad2, TrendingUp } from "lucide-react";
 import { GoldCoin } from "@/components/ui/Coins";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/useAuth";
@@ -23,7 +23,27 @@ const STAT_OPTIONS = [
   { value: "wins",     label: "Wins",           icon: Trophy },
   { value: "earnings", label: "Earnings",        icon: DollarSign },
   { value: "matches",  label: "Matches Played",  icon: Swords },
+  { value: "elo",      label: "ELO Rank",        icon: TrendingUp },
 ];
+
+const ELO_TIERS: { name: string; icon: string; color: string }[] = [
+  { name: "Bronze",   icon: "🥉", color: "text-amber-700 dark:text-amber-500" },
+  { name: "Silver",   icon: "🥈", color: "text-slate-400" },
+  { name: "Gold",     icon: "🥇", color: "text-yellow-400" },
+  { name: "Platinum", icon: "💎", color: "text-cyan-400" },
+  { name: "Diamond",  icon: "💠", color: "text-blue-400" },
+  { name: "Pro",      icon: "🏆", color: "text-purple-400" },
+];
+
+function EloTierMini({ tier, elo }: { tier?: string; elo?: number }) {
+  if (!tier) return null;
+  const t = ELO_TIERS.find(t => t.name === tier) ?? ELO_TIERS[0];
+  return (
+    <span className={cn("flex items-center gap-0.5 text-xs font-bold", t.color)}>
+      {t.icon} {tier} {elo !== undefined && <span className="text-muted-foreground font-normal">({elo})</span>}
+    </span>
+  );
+}
 
 interface LeaderboardEntry {
   rank: number;
@@ -37,6 +57,8 @@ interface LeaderboardEntry {
   totalMatches: number;
   wins: number;
   totalEarnings: number;
+  elo?: number;
+  eloTier?: string;
 }
 
 const rankColors = ["text-yellow-400", "text-slate-400", "text-amber-600"];
@@ -69,6 +91,12 @@ function StatValue({ entry, type }: { entry: LeaderboardEntry; type: string }) {
     <div className="text-right shrink-0">
       <div className="font-bold text-sm text-green-400"><GoldCoin amount={entry.totalEarnings.toFixed(0)} /></div>
       <div className="text-[10px] text-muted-foreground">earned</div>
+    </div>
+  );
+  if (type === "elo") return (
+    <div className="text-right shrink-0">
+      <div className={cn("font-bold text-sm", isTop3 ? rankColors[entry.rank - 1] : "text-foreground")}>{entry.elo ?? 1000}</div>
+      <div className="text-[10px] text-muted-foreground">ELO pts</div>
     </div>
   );
   return (
@@ -137,6 +165,7 @@ function LeaderboardList({
               </div>
               <div className="text-xs text-muted-foreground flex items-center gap-1 flex-wrap">
                 <span>@{entry.handle}</span>
+                {entry.eloTier && <><span className="opacity-40">·</span><EloTierMini tier={entry.eloTier} /></>}
                 {entry.state && (
                   <span className="flex items-center gap-0.5">
                     <span className="opacity-40">·</span>

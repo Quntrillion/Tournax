@@ -5,6 +5,7 @@ import { eq, and, ilike, or, sql, inArray, avg, count } from "drizzle-orm";
 import { requireAuth } from "./auth";
 import { notify } from "../lib/notify";
 import { getIO } from "../lib/socket";
+import { calcEloChange, getTierFromElo } from "../lib/elo";
 
 const router: IRouter = Router();
 
@@ -702,6 +703,29 @@ router.post("/matches/:id/submit-result", requireAuth, async (req: Request, res:
     const completedParticipants = await tx.select({ userId: matchParticipantsTable.userId }).from(matchParticipantsTable).where(eq(matchParticipantsTable.matchId, match.id));
     for (const participant of completedParticipants) {
       await addTrustScoreEvent(tx, participant.userId, "match_completed", 50, "Completed match without dispute", match.id);
+    }
+
+    const totalPlayers = match.filledSlots || results.length;
+    for (const r of results) {
+      const [participant] = await tx
+        .select({ userId: matchParticipantsTable.userId })
+        .from(matchParticipantsTable)
+        .where(eq(matchParticipantsTable.id, r.participantId));
+      if (!participant?.userId) continue;
+      const delta = calcEloChange(r.rank, totalPlayers);
+      await tx.execute(sql`
+        UPDATE users
+        SET elo = GREATEST(0, elo + ${delta}),
+            elo_tier = CASE
+              WHEN GREATEST(0, elo + ${delta}) >= 2600 THEN 'Pro'
+              WHEN GREATEST(0, elo + ${delta}) >= 2200 THEN 'Diamond'
+              WHEN GREATEST(0, elo + ${delta}) >= 1800 THEN 'Platinum'
+              WHEN GREATEST(0, elo + ${delta}) >= 1400 THEN 'Gold'
+              WHEN GREATEST(0, elo + ${delta}) >= 1000 THEN 'Silver'
+              ELSE 'Bronze'
+            END
+        WHERE id = ${participant.userId}
+      `);
     }
 
     if (hostCut > 0) {

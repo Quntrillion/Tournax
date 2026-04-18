@@ -521,6 +521,44 @@ function StatCard({ icon, label, value, sub, accent }: {
   );
 }
 
+const ELO_TIERS = [
+  { name: "Bronze",   min: 0,    max: 999,  icon: "🥉", color: "text-amber-700 dark:text-amber-500" },
+  { name: "Silver",   min: 1000, max: 1399, icon: "🥈", color: "text-slate-400" },
+  { name: "Gold",     min: 1400, max: 1799, icon: "🥇", color: "text-yellow-400" },
+  { name: "Platinum", min: 1800, max: 2199, icon: "💎", color: "text-cyan-400" },
+  { name: "Diamond",  min: 2200, max: 2599, icon: "💠", color: "text-blue-400" },
+  { name: "Pro",      min: 2600, max: Infinity, icon: "🏆", color: "text-purple-400" },
+];
+
+function EloTierBadge({ tier, elo }: { tier: string; elo: number }) {
+  const t = ELO_TIERS.find(t => t.name === tier) ?? ELO_TIERS[0];
+  const next = ELO_TIERS[ELO_TIERS.indexOf(t) + 1];
+  const pct = next ? Math.min(100, Math.round(((elo - t.min) / (next.min - t.min)) * 100)) : 100;
+  return (
+    <div className="bg-card border border-card-border rounded-2xl p-4 flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <div className="w-8 h-8 rounded-xl bg-yellow-500/15 flex items-center justify-center shrink-0 text-lg">
+          {t.icon}
+        </div>
+        <span className="text-xs text-muted-foreground font-medium leading-tight">ELO Rank</span>
+      </div>
+      <div>
+        <div className="flex items-end gap-2 mb-1.5">
+          <p className="text-2xl font-black tracking-tight leading-none">{elo}</p>
+          <span className={cn("text-xs font-bold mb-0.5", t.color)}>{tier}</span>
+        </div>
+        <div className="h-2 bg-black/10 dark:bg-white/10 rounded-full overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-yellow-500 to-amber-300 transition-all duration-700"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        {next && <p className="text-[10px] text-muted-foreground mt-1">{next.min - elo} pts to {next.name}</p>}
+      </div>
+    </div>
+  );
+}
+
 function PlayerStatsSection({ profile }: { profile: any }) {
   const matches = profile.matchesCount ?? 0;
   const wins = profile.matchWins ?? 0;
@@ -532,6 +570,8 @@ function PlayerStatsSection({ profile }: { profile: any }) {
   const trustPct = Math.min(100, Math.round((trustScore / 1000) * 100));
   const loginStreak = profile.loginStreak ?? 0;
   const maxStreak = profile.maxStreak ?? 0;
+  const elo = profile.elo ?? 1000;
+  const eloTier = profile.eloTier ?? "Bronze";
 
   return (
     <div className="p-4 space-y-4">
@@ -612,6 +652,7 @@ function PlayerStatsSection({ profile }: { profile: any }) {
             </div>
           </div>
         </div>
+        <EloTierBadge tier={eloTier} elo={elo} />
       </div>
 
       {(profile.isEsportsPlayer && profile.game) && (

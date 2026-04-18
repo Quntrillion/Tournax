@@ -60,6 +60,8 @@ export const usersTable = pgTable("users", {
   city: text("city"),
   isLFT: boolean("is_lft").notNull().default(false),
   lftRole: text("lft_role"),
+  elo: integer("elo").notNull().default(1000),
+  eloTier: text("elo_tier").notNull().default("Bronze"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
