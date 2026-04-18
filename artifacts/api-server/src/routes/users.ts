@@ -41,25 +41,23 @@ const router: IRouter = Router();
 
 router.get("/users/explore", requireAuth, async (req: Request, res: Response) => {
   const user = (req as any).user;
-  const { search } = req.query;
-  const userGame = user.game as string | null;
+  const { search, game } = req.query;
+  const gameFilter = (game as string | undefined) || null;
 
-  const hostFilter = userGame
-    ? and(eq(usersTable.role, "host"), eq(usersTable.game, userGame))
-    : eq(usersTable.role, "host");
+  const searchCondition = (role: string) => {
+    const roleCond = eq(usersTable.role, role as any);
+    const gameCond = gameFilter ? eq(usersTable.game, gameFilter) : undefined;
+    const searchCond = search
+      ? or(ilike(usersTable.handle, `%${search}%`), ilike(usersTable.name, `%${search}%`))
+      : undefined;
+    const conditions = [roleCond, gameCond, searchCond].filter(Boolean) as any[];
+    return conditions.length > 1 ? and(...conditions) : conditions[0];
+  };
 
   const [admins, hosts, players, myFollows] = await Promise.all([
     db.select().from(usersTable).where(eq(usersTable.role, "admin")),
-    search
-      ? db.select().from(usersTable).where(
-          and(hostFilter, or(ilike(usersTable.handle, `%${search}%`), ilike(usersTable.name, `%${search}%`)))
-        )
-      : db.select().from(usersTable).where(hostFilter),
-    search
-      ? db.select().from(usersTable).where(
-          and(eq(usersTable.role, "player"), or(ilike(usersTable.handle, `%${search}%`), ilike(usersTable.name, `%${search}%`)))
-        )
-      : db.select().from(usersTable).where(eq(usersTable.role, "player")),
+    db.select().from(usersTable).where(searchCondition("host")),
+    db.select().from(usersTable).where(searchCondition("player")),
     db.select().from(followsTable).where(eq(followsTable.followerId, user.id)),
   ]);
 
@@ -79,6 +77,7 @@ router.get("/users/explore", requireAuth, async (req: Request, res: Response) =>
     handle: u.handle,
     avatar: u.avatar || "🔥",
     role: u.role,
+    game: u.game,
     followersCount: u.followersCount,
     followingCount: u.followingCount,
     rating: (u.role === "host" || u.role === "admin") ? (ratingMap.get(u.id) ?? null) : null,

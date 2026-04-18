@@ -4,7 +4,7 @@ import {
   Camera, Clapperboard, Radio, Heart, MessageCircle, Send, X, ImageIcon,
   Play, ExternalLink, Search, Flame, TrendingUp, Users, Zap
 } from "lucide-react";
-import { customFetch, useFollowUser, useUnfollowUser, useExploreUsers } from "@workspace/api-client-react";
+import { customFetch, useFollowUser, useUnfollowUser } from "@workspace/api-client-react";
 import type { UserProfile } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, Star, UserPlus, UserCheck } from "lucide-react";
@@ -408,11 +408,24 @@ function PlayerCard({ profile }: { profile: UserProfile }) {
   return <Link href={`/profile/${profile.handle}`}>{card}</Link>;
 }
 
-function PlayersFeed({ search }: { search: string }) {
-  const { data, isLoading } = useExploreUsers(
-    { search: search || undefined },
-    { query: { staleTime: 30000 } as any }
-  );
+const GAMES = ["BGMI", "Free Fire", "COD Mobile", "Valorant", "PUBG PC", "Clash Royale", "Mobile Legends"];
+
+function PlayersFeed({ search, game }: { search: string; game: string }) {
+  const [data, setData] = useState<{ recommendedHosts: any[]; mostActivePlayers: any[] } | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    setIsLoading(true);
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    if (game) params.set("game", game);
+    customFetch<{ recommendedHosts: any[]; mostActivePlayers: any[] }>(
+      `/api/users/explore${params.toString() ? `?${params}` : ""}`
+    )
+      .then(setData)
+      .catch(() => setData(null))
+      .finally(() => setIsLoading(false));
+  }, [search, game]);
 
   const allUsers = [
     ...(data?.recommendedHosts ?? []),
@@ -432,11 +445,9 @@ function PlayersFeed({ search }: { search: string }) {
       ) : (
         <div className="text-center py-16">
           <Users className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
-          <h3 className="font-semibold text-base mb-1">
-            {search ? "No players found" : "No players yet"}
-          </h3>
+          <h3 className="font-semibold text-base mb-1">No players found</h3>
           <p className="text-muted-foreground text-sm">
-            {search ? `No results for "${search}"` : "Players will appear here once they join"}
+            {game ? `No ${game} players match your search` : "Try a different name or game"}
           </p>
         </div>
       )}
@@ -455,6 +466,7 @@ export default function FeedPage() {
   const [activeTab, setActiveTab] = useState<FeedTab>("foryou");
   const [refreshSignal, setRefreshSignal] = useState(0);
   const [search, setSearch] = useState("");
+  const [selectedGame, setSelectedGame] = useState("");
 
   const refresh = useCallback(() => setRefreshSignal(s => s + 1), []);
 
@@ -477,7 +489,7 @@ export default function FeedPage() {
             </div>
           </div>
 
-          <div className="px-4 pb-2">
+          <div className="px-4 pb-2 space-y-2">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
@@ -488,6 +500,35 @@ export default function FeedPage() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
+            {search && (
+              <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                <button
+                  onClick={() => setSelectedGame("")}
+                  className={cn(
+                    "shrink-0 text-xs px-2.5 py-1 rounded-full border font-medium transition-all",
+                    !selectedGame
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "border-border text-muted-foreground hover:border-primary/40"
+                  )}
+                >
+                  All
+                </button>
+                {GAMES.map(g => (
+                  <button
+                    key={g}
+                    onClick={() => setSelectedGame(selectedGame === g ? "" : g)}
+                    className={cn(
+                      "shrink-0 text-xs px-2.5 py-1 rounded-full border font-medium transition-all",
+                      selectedGame === g
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "border-border text-muted-foreground hover:border-primary/40"
+                    )}
+                  >
+                    {g}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {!search && (
@@ -520,7 +561,7 @@ export default function FeedPage() {
 
         <div className="flex-1 px-4 py-4">
           {search ? (
-            <PlayersFeed search={search} />
+            <PlayersFeed search={search} game={selectedGame} />
           ) : (
             <>
               {activeTab === "foryou" && <MainFeed refreshSignal={refreshSignal} />}
