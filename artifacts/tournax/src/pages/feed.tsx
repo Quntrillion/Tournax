@@ -4,7 +4,10 @@ import {
   Camera, Clapperboard, Radio, Heart, MessageCircle, Send, X, ImageIcon,
   Play, ExternalLink, Search, Flame, TrendingUp, Users, Zap
 } from "lucide-react";
-import { customFetch, useFollowUser, useUnfollowUser } from "@workspace/api-client-react";
+import { customFetch, useFollowUser, useUnfollowUser, useExploreUsers } from "@workspace/api-client-react";
+import type { UserProfile } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ShieldCheck, Star, UserPlus, UserCheck } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +21,7 @@ import { useAuth } from "@/contexts/useAuth";
 import { SharePostDialog, PostCard } from "@/components/posts/PostsFeed";
 import type { Post } from "@/components/posts/PostsFeed";
 
-type FeedTab = "foryou" | "clips" | "live";
+type FeedTab = "foryou" | "clips" | "live" | "players";
 
 interface StreamPost extends Post {
   streamUrl?: string;
@@ -334,10 +337,130 @@ function MainFeed({ refreshSignal }: { refreshSignal: number }) {
   );
 }
 
+function PlayerCard({ profile }: { profile: UserProfile }) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [following, setFollowing] = useState(profile.isFollowing ?? false);
+  const { mutateAsync: follow, isPending: isFollowing } = useFollowUser();
+  const { mutateAsync: unfollow, isPending: isUnfollowing } = useUnfollowUser();
+  const isSelf = user?.id === profile.id;
+
+  const handleFollowToggle = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const wasFollowing = following;
+    setFollowing(!wasFollowing);
+    try {
+      if (wasFollowing) {
+        await unfollow({ handle: profile.handle! });
+      } else {
+        await follow({ handle: profile.handle! });
+      }
+      queryClient.invalidateQueries({ queryKey: ["exploreUsers"] });
+    } catch {
+      setFollowing(wasFollowing);
+      toast({ title: "Action failed", description: "Could not update follow status.", variant: "destructive" });
+    }
+  };
+
+  const card = (
+    <div className="flex items-center gap-3 bg-card border border-primary/20 rounded-2xl px-4 py-3 hover:border-primary/40 transition-all cursor-pointer">
+      {(profile.avatar?.startsWith("/") || profile.avatar?.startsWith("http")) ? (
+        <img src={profile.avatar.startsWith("/objects/") ? `/api/storage${profile.avatar}` : profile.avatar} alt="avatar" className="w-12 h-12 rounded-2xl object-cover bg-secondary shrink-0" />
+      ) : (
+        <div className="w-12 h-12 rounded-2xl bg-primary/20 flex items-center justify-center text-2xl shrink-0">
+          {profile.avatar || "🎮"}
+        </div>
+      )}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5 mb-0.5">
+          <span className="font-bold text-sm truncate">{profile.name || `@${profile.handle}`}</span>
+          {(profile.role === "host" || profile.role === "admin") && (
+            <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${profile.role === "admin" ? "text-primary" : "text-orange-400"}`} />
+          )}
+        </div>
+        <div className="text-xs text-muted-foreground">@{profile.handle || "no handle"}</div>
+        <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+          <span>{profile.followersCount} followers</span>
+          {profile.matchesCount ? <span>· {profile.matchesCount} matches</span> : null}
+          {profile.rating && <span className="flex items-center gap-0.5 text-yellow-400"><Star className="w-3 h-3 fill-yellow-400" />{profile.rating.toFixed(1)}</span>}
+        </div>
+      </div>
+      {user && !isSelf && profile.handle && (
+        <Button
+          size="sm"
+          variant={following ? "secondary" : "default"}
+          className="h-7 px-2.5 text-xs gap-1 shrink-0"
+          onClick={handleFollowToggle}
+          disabled={isFollowing || isUnfollowing}
+        >
+          {following
+            ? <><UserCheck className="w-3 h-3" /> Following</>
+            : <><UserPlus className="w-3 h-3" /> Follow</>
+          }
+        </Button>
+      )}
+    </div>
+  );
+
+  if (!profile.handle) return card;
+  return <Link href={`/profile/${profile.handle}`}>{card}</Link>;
+}
+
+function PlayersFeed() {
+  const [search, setSearch] = useState("");
+  const { data, isLoading } = useExploreUsers(
+    { search: search || undefined },
+    { query: { staleTime: 30000 } as any }
+  );
+
+  const allUsers = [
+    ...(data?.recommendedHosts ?? []),
+    ...(data?.mostActivePlayers ?? []),
+  ];
+
+  return (
+    <div className="space-y-3">
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input
+          type="search"
+          placeholder="Search players, hosts..."
+          className="pl-9"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-2">
+          {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-16 rounded-2xl" />)}
+        </div>
+      ) : allUsers.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          {allUsers.map(p => <PlayerCard key={p.id} profile={p} />)}
+        </div>
+      ) : (
+        <div className="text-center py-16">
+          <Users className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
+          <h3 className="font-semibold text-base mb-1">
+            {search ? "No players found" : "No players yet"}
+          </h3>
+          <p className="text-muted-foreground text-sm">
+            {search ? `No results for "${search}"` : "Players will appear here once they join"}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const TABS: { id: FeedTab; label: string; icon: React.ReactNode }[] = [
   { id: "foryou", label: "For You", icon: <Flame className="w-3.5 h-3.5" /> },
   { id: "clips", label: "Clips", icon: <Clapperboard className="w-3.5 h-3.5" /> },
   { id: "live", label: "Live", icon: <Radio className="w-3.5 h-3.5" /> },
+  { id: "players", label: "Players", icon: <Users className="w-3.5 h-3.5" /> },
 ];
 
 export default function FeedPage() {
@@ -396,6 +519,7 @@ export default function FeedPage() {
           {activeTab === "foryou" && <MainFeed refreshSignal={refreshSignal} />}
           {activeTab === "clips" && <ClipsFeed refreshSignal={refreshSignal} />}
           {activeTab === "live" && <LiveFeed refreshSignal={refreshSignal} />}
+          {activeTab === "players" && <PlayersFeed />}
         </div>
       </div>
     </AppLayout>
