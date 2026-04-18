@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Camera, X, Heart, MessageCircle, Send, UserPlus, UserCheck, ShieldCheck, Star, Lock, Clapperboard, ImageIcon } from "lucide-react";
+import { Camera, X, Heart, MessageCircle, Send, UserPlus, UserCheck, ShieldCheck, Star, Lock, Clapperboard, ImageIcon, Trash2, MoreVertical } from "lucide-react";
 import { Link } from "wouter";
 import { customFetch, useFollowUser, useUnfollowUser } from "@workspace/api-client-react";
 import type { UserProfile } from "@workspace/api-client-react";
@@ -87,7 +87,8 @@ function UserAvatar({ avatar, name, size = 8 }: { avatar: string | null; name: s
   );
 }
 
-export function PostCard({ post }: { post: Post }) {
+export function PostCard({ post, onDelete }: { post: Post; onDelete?: (id: number) => void }) {
+  const { user } = useAuth();
   const [liked, setLiked] = useState(post.isLiked);
   const [likeCount, setLikeCount] = useState(post.likesCount);
   const [commentCount, setCommentCount] = useState(post.commentsCount);
@@ -97,8 +98,32 @@ export function PostCard({ post }: { post: Post }) {
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentInput, setCommentInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+
+  const isOwner = user?.id === post.userId;
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await customFetch(`/api/posts/${post.id}`, { method: "DELETE" });
+      setDeleted(true);
+      setDeleteConfirm(false);
+      toast({ title: "Post deleted" });
+      onDelete?.(post.id);
+    } catch {
+      toast({ title: "Failed to delete post", variant: "destructive" });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  if (deleted) return null;
 
   const imageSrc = post.imageUrl.startsWith("data:")
     ? post.imageUrl
@@ -164,7 +189,51 @@ export function PostCard({ post }: { post: Post }) {
           <p className="text-sm font-semibold truncate">{post.userName || `@${post.userHandle}`}</p>
           <p className="text-[10px] text-muted-foreground">@{post.userHandle} · {formatRelative(post.createdAt)}</p>
         </div>
+        {isOwner && (
+          <div className="relative" ref={menuRef}>
+            <button
+              onClick={() => setMenuOpen((v) => !v)}
+              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+            >
+              <MoreVertical className="w-4 h-4" />
+            </button>
+            {menuOpen && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
+                <div className="absolute right-0 top-8 z-20 bg-popover border border-border rounded-xl shadow-lg py-1 min-w-[130px]">
+                  <button
+                    onClick={() => { setMenuOpen(false); setDeleteConfirm(true); }}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Delete Post
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </div>
+
+      {deleteConfirm && (
+        <div className="mx-4 mb-3 bg-destructive/10 border border-destructive/30 rounded-xl p-3 flex items-center justify-between gap-3">
+          <p className="text-xs text-destructive font-medium">Delete this post?</p>
+          <div className="flex gap-2 shrink-0">
+            <button
+              onClick={() => setDeleteConfirm(false)}
+              className="text-xs px-2.5 py-1 rounded-lg border border-border text-muted-foreground hover:bg-secondary transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              className="text-xs px-2.5 py-1 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors disabled:opacity-60"
+            >
+              {deleting ? "Deleting..." : "Delete"}
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="w-full aspect-video overflow-hidden relative bg-black">
         {post.mediaType === "clip" ? (

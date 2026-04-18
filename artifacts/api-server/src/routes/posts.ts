@@ -189,6 +189,26 @@ router.post("/posts", requireAuth, async (req: Request, res: Response) => {
   res.json({ success: true, message: isStream ? "Stream shared!" : `Post shared! ${POST_COST_SILVER} Silver Coins deducted.` });
 });
 
+router.delete("/posts/:id", requireAuth, async (req: Request, res: Response) => {
+  const user = (req as any).user;
+  const postId = parseInt(req.params.id);
+  if (isNaN(postId)) { res.status(400).json({ error: "Invalid post id" }); return; }
+
+  const [post] = await db.select({ userId: postsTable.userId }).from(postsTable).where(eq(postsTable.id, postId));
+  if (!post) { res.status(404).json({ error: "Post not found" }); return; }
+  if (post.userId !== user.id && user.role !== "admin") {
+    res.status(403).json({ error: "Not authorized to delete this post" });
+    return;
+  }
+
+  await db.delete(postMentionsTable).where(eq(postMentionsTable.postId, postId));
+  await db.delete(postCommentsTable).where(eq(postCommentsTable.postId, postId));
+  await db.delete(postLikesTable).where(eq(postLikesTable.postId, postId));
+  await db.delete(postsTable).where(eq(postsTable.id, postId));
+
+  res.json({ success: true });
+});
+
 router.post("/posts/:id/like", requireAuth, async (req: Request, res: Response) => {
   const user = (req as any).user;
   const postId = parseInt(req.params.id);
