@@ -2,6 +2,7 @@ import express, { type Express, type Request, type Response, type NextFunction }
 import cors from "cors";
 import pinoHttp from "pino-http";
 import rateLimit from "express-rate-limit";
+import path from "path";
 import router from "./routes";
 import { logger } from "./lib/logger";
 
@@ -68,6 +69,8 @@ app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/send-register-otp", otpLimiter);
 app.use("/api/auth/forgot-password", forgotPasswordLimiter);
 app.use("/api", globalLimiter, router);
+
+app.use("/whitepaper", express.static(path.resolve(process.cwd(), "../../whitepaper")));
 
 app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
   logger.error({ err }, "Unhandled error");
