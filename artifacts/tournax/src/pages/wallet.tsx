@@ -376,7 +376,7 @@ export default function WalletPage() {
       return;
     }
     if (parsedWithdrawAmount < 10) {
-      toast({ title: "Minimum 10 coins required", description: "You need at least 10 TournaX Coins to withdraw.", variant: "destructive" });
+      toast({ title: "Minimum 10 Store Tokens required", description: "You need at least 10 Store Tokens to withdraw.", variant: "destructive" });
       return;
     }
     try {

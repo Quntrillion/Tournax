@@ -430,7 +430,7 @@ function TermsDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
           <p className="font-semibold text-foreground">2. Fair Play</p>
           <p>Cheating, hacking, or using unauthorized tools is strictly prohibited and will result in a permanent ban.</p>
           <p className="font-semibold text-foreground">3. Payments & Withdrawals</p>
-          <p>All transactions are final. Withdrawals are processed within 24-48 hours. Minimum withdrawal is 10 TournaX Coins.</p>
+          <p>All transactions are final. Withdrawals are processed within 24-48 hours. Minimum withdrawal is 10 Store Tokens.</p>
           <p className="font-semibold text-foreground">4. Disputes</p>
           <p>Raise a complaint through the app for any issues. Our team reviews all disputes within 48 hours.</p>
           <p className="font-semibold text-foreground">5. Privacy</p>

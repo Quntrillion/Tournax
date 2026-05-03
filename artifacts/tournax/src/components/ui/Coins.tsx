@@ -18,13 +18,13 @@ export function GoldCoin({ amount, className, size = "md" }: CoinProps) {
   return (
     <span className={cn("inline-flex items-center gap-1", className)}>
       <span>{amount}</span>
-      <img src={GOLD_COIN_SRC} alt="TournaX Coin" className={cn("shrink-0 object-contain", iconSize(size))} />
+      <img src={GOLD_COIN_SRC} alt="Store Token" className={cn("shrink-0 object-contain", iconSize(size))} />
     </span>
   );
 }
 
 export function GoldCoinIcon({ className, size = "md" }: { className?: string; size?: "sm" | "md" | "lg" }) {
   return (
-    <img src={GOLD_COIN_SRC} alt="TournaX Coin" className={cn("shrink-0 object-contain", iconSize(size), className)} />
+    <img src={GOLD_COIN_SRC} alt="Store Token" className={cn("shrink-0 object-contain", iconSize(size), className)} />
   );
 }

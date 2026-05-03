@@ -38,9 +38,9 @@ const steps = [
     icon: Coins,
     color: "text-yellow-400",
     bg: "bg-yellow-400/10",
-    title: "Wallet — TournaX Coins",
+    title: "Wallet — Store Tokens",
     description:
-      "TournaX Coins are used to enter tournaments and the cosmetics store (1₹ = 1 TournaX Coin). Top up via UPI instantly from the wallet tab.",
+      "Store Tokens are used to enter tournaments and the cosmetics store (1₹ = 1 Store Token). Top up via UPI instantly from the wallet tab.",
   },
   {
     icon: Compass,
