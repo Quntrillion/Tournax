@@ -84,31 +84,24 @@ async fn fetch_user_by_email(db: &sqlx::PgPool, email: &str) -> Result<Option<Db
         .map_err(AppError::Sqlx)?)
 }
 
-/// Returns (item_id, category, reward_name, reward_emoji, bonus_coins) for the milestone, or None
-fn streak_milestone_reward(streak: i32) -> Option<(&'static str, &'static str, &'static str, &'static str, i32)> {
+/// Returns (item_id, category, reward_name, reward_emoji) for the milestone, or None
+fn streak_milestone_reward(streak: i32) -> Option<(&'static str, &'static str, &'static str, &'static str)> {
     match streak {
-        3  => Some(("badge-warrior",      "badge",            "Warrior Badge",       "⚔️", 30)),
-        7  => Some(("frame-fire",          "frame",            "Fire Ring Frame",     "🔥", 50)),
-        15 => Some(("banner-rainfall",     "banner_animation", "Rain Banner Effect",  "🌧️", 75)),
-        30 => Some(("frame-neon",          "frame",            "Neon Ring Frame",     "⚡", 100)),
-        45 => Some(("banner-firestorm",    "banner_animation", "Firestorm Banner",    "🔥", 150)),
-        60 => Some(("frame-legend",        "frame",            "Legend Aura Frame",   "👑", 250)),
+        3  => Some(("badge-warrior",      "badge",            "Warrior Badge",       "⚔️")),
+        7  => Some(("frame-fire",          "frame",            "Fire Ring Frame",     "🔥")),
+        15 => Some(("banner-rainfall",     "banner_animation", "Rain Banner Effect",  "🌧️")),
+        30 => Some(("frame-neon",          "frame",            "Neon Ring Frame",     "⚡")),
+        45 => Some(("banner-firestorm",    "banner_animation", "Firestorm Banner",    "🔥")),
+        60 => Some(("frame-legend",        "frame",            "Legend Aura Frame",   "👑")),
         _  => None,
     }
 }
 
 async fn gift_streak_reward_if_needed(db: &sqlx::PgPool, user_id: i32, streak: i32) {
-    if let Some((item_id, category, _, _, bonus_coins)) = streak_milestone_reward(streak) {
+    if let Some((item_id, category, _, _)) = streak_milestone_reward(streak) {
         let _ = sqlx::query!(
             "INSERT INTO user_cosmetics (user_id, item_id, category) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
             user_id, item_id, category
-        )
-        .execute(db)
-        .await;
-        // Gift bonus coins at milestone
-        let _ = sqlx::query!(
-            "UPDATE users SET silver_coins = silver_coins + $1 WHERE id = $2",
-            bonus_coins, user_id
         )
         .execute(db)
         .await;
@@ -500,8 +493,7 @@ async fn daily_checkin(
 
     // Check for milestone reward
     let milestone_info = streak_milestone_reward(new_streak);
-    let milestone_bonus = milestone_info.map(|(_, _, _, _, coins)| coins).unwrap_or(0);
-    let total_bonus = base_bonus + milestone_bonus;
+    let total_bonus = base_bonus;
 
     let updated = sqlx::query!(
         "UPDATE users SET last_login_date = $1, silver_coins = silver_coins + $2, login_streak = $3, max_streak = $4 WHERE id = $5 RETURNING silver_coins",
@@ -512,12 +504,12 @@ async fn daily_checkin(
 
     gift_streak_reward_if_needed(&state.db, user.id, new_streak).await;
 
-    let milestone_reward_val = milestone_info.map(|(item_id, _, name, emoji, bonus_coins)| {
+    let milestone_reward_val = milestone_info.map(|(item_id, _, name, emoji)| {
         json!({
             "itemId": item_id,
             "name": name,
             "emoji": emoji,
-            "bonusCoins": bonus_coins,
+            "bonusCoins": 0,
         })
     });
 

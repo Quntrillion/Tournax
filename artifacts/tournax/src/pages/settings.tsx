@@ -289,11 +289,11 @@ function ReferralDialog({ open, onClose, referralStats, codeCopied, linkCopied, 
           )}
           <div className="bg-secondary/40 rounded-xl px-3 py-2 space-y-1">
             <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">How it works</p>
-            <p className="text-xs text-muted-foreground">Share your code → Friend registers → Friend plays 5 paid matches → You get <span className="text-primary font-semibold">3 TournaX Coins</span></p>
+            <p className="text-xs text-muted-foreground">Share your code → Friend registers → Friend plays 5 paid matches → They get <span className="text-primary font-semibold">5 Store Tokens</span> and you get <span className="text-primary font-semibold">3 Store Tokens</span></p>
           </div>
           {referralStats?.usedCode && !referralStats?.myReferralCompleted && (
             <div className="bg-secondary/40 rounded-xl px-3 py-2 text-xs text-muted-foreground">
-              Referral in progress — play {Math.max(0, 5 - (referralStats?.paidMatchesPlayed ?? 0))} more paid match{Math.max(0, 5 - (referralStats?.paidMatchesPlayed ?? 0)) !== 1 ? "es" : ""} to unlock your bonus.
+              Referral in progress — play {Math.max(0, 5 - (referralStats?.paidMatchesPlayed ?? 0))} more paid match{Math.max(0, 5 - (referralStats?.paidMatchesPlayed ?? 0)) !== 1 ? "es" : ""} to unlock your Store Tokens.
             </div>
           )}
         </div>
