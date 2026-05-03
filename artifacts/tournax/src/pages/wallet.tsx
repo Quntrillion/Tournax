@@ -193,7 +193,7 @@ function CoinsPackDialog() {
         <div className="overflow-y-auto flex-1 px-4 pb-4">
           {step === "select" && (
             <div className="space-y-3 pt-1">
-              <p className="text-xs text-muted-foreground">Select a coins pack to buy. 1₹ = 1 TournaX Coin.</p>
+              <p className="text-xs text-muted-foreground">Select a coin pack to buy. 1₹ = 1 TournaX Coin.</p>
               <div className="grid grid-cols-2 gap-2.5">
                 {COIN_PACKS.map((pack) => (
                   <button
