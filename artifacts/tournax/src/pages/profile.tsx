@@ -1490,16 +1490,13 @@ function HostApplyDialog({ open, onClose, user }: { open: boolean; onClose: () =
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
-    if (proofImages.length + files.length > 5) { toast({ title: "Max 5 images allowed", variant: "destructive" }); return; }
+    toast({ title: "Upload locked", description: "Image uploads are currently disabled." , variant: "destructive" });
+    return;
     setUploading(true);
     try {
       const paths: string[] = [];
       for (const file of files) {
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("context", "general");
-        const res = await customFetch<{ objectPath: string }>("/api/storage/uploads/file", { method: "POST", body: formData });
-        paths.push(res.objectPath);
+        void file;
       }
       setProofImages(prev => [...prev, ...paths]);
       toast({ title: `${paths.length} image(s) uploaded` });

@@ -331,7 +331,7 @@ export function SharePostDialog({ onSuccess }: { onSuccess: () => void }) {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const maxMB = mediaType === "clip" ? 30 : 10;
+    const maxMB = 10;
     if (file.size > maxMB * 1024 * 1024) {
       toast({ title: `File too large`, description: `Max ${maxMB}MB allowed`, variant: "destructive" });
       return;
@@ -347,9 +347,8 @@ export function SharePostDialog({ onSuccess }: { onSuccess: () => void }) {
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const handleTabSwitch = (tab: "image" | "clip") => {
-    setMediaType(tab);
-    handleRemoveMedia();
+  const handleTabSwitch = (_tab: "image" | "clip") => {
+    toast({ title: "Upload is locked", description: "Clips and images are currently disabled." });
   };
 
   const handleSubmit = async () => {
@@ -362,7 +361,7 @@ export function SharePostDialog({ onSuccess }: { onSuccess: () => void }) {
     try {
       const formData = new FormData();
       formData.append("file", mediaFile);
-      formData.append("context", mediaType === "clip" ? "clip" : "general");
+      formData.append("context", "general");
 
       setUploadProgress(30);
       const { objectPath } = await customFetch<{ objectPath: string }>("/api/storage/uploads/file", {
@@ -389,7 +388,7 @@ export function SharePostDialog({ onSuccess }: { onSuccess: () => void }) {
 
   if (!user || user.role !== "player") return null;
 
-  const accept = mediaType === "clip" ? "video/mp4,video/webm,video/quicktime" : "image/jpeg,image/png,image/webp";
+  const accept = "image/jpeg,image/png,image/webp";
 
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
@@ -401,12 +400,12 @@ export function SharePostDialog({ onSuccess }: { onSuccess: () => void }) {
       <DialogContent className="max-w-sm p-0 overflow-hidden flex flex-col max-h-[90vh]">
         <DialogHeader className="px-4 pt-4 pb-2 shrink-0">
           <DialogTitle className="flex items-center gap-2">
-            {mediaType === "image" ? <Camera className="w-4 h-4 text-primary" /> : <Clapperboard className="w-4 h-4 text-primary" />}
+            <Camera className="w-4 h-4 text-primary" />
             Share a Moment
           </DialogTitle>
         </DialogHeader>
         <div className="overflow-y-auto flex-1 px-4 pb-4 space-y-4">
-          <div className="flex gap-1 bg-secondary/50 rounded-xl p-1">
+          <div className="flex gap-1 bg-secondary/50 rounded-xl p-1 opacity-70 pointer-events-none">
             <button
               onClick={() => handleTabSwitch("image")}
               className={cn("flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-sm font-medium transition-all", mediaType === "image" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
@@ -425,11 +424,7 @@ export function SharePostDialog({ onSuccess }: { onSuccess: () => void }) {
 
           {mediaFile && mediaPreview ? (
             <div className="w-full rounded-xl overflow-hidden relative bg-black aspect-video">
-              {mediaType === "clip" ? (
-                <video src={mediaPreview} className="w-full h-full object-contain" controls playsInline />
-              ) : (
-                <img src={mediaPreview} alt="Preview" className="w-full h-full object-cover" />
-              )}
+              <img src={mediaPreview} alt="Preview" className="w-full h-full object-cover" />
               <button
                 onClick={handleRemoveMedia}
                 className="absolute top-2 right-2 bg-black/60 backdrop-blur-sm rounded-full p-1.5 text-white hover:bg-black/80 transition-colors"
@@ -443,16 +438,12 @@ export function SharePostDialog({ onSuccess }: { onSuccess: () => void }) {
               className="w-full flex flex-col items-center gap-3 border-2 border-dashed border-border hover:border-primary/50 rounded-xl py-10 relative overflow-hidden transition-colors group"
             >
               <div className="absolute inset-0 bg-primary/5 group-hover:bg-primary/10 transition-colors" />
-              {mediaType === "clip" ? (
-                <Clapperboard className="w-8 h-8 text-muted-foreground group-hover:text-primary transition-colors relative z-10" />
-              ) : (
-                <ImageIcon className="w-8 h-8 text-muted-foreground group-hover:text-primary transition-colors relative z-10" />
-              )}
+              <ImageIcon className="w-8 h-8 text-muted-foreground group-hover:text-primary transition-colors relative z-10" />
               <span className="text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors relative z-10">
-                {mediaType === "clip" ? "Tap to select a video clip" : "Tap to select a photo"}
+                Tap to select a photo
               </span>
               <span className="text-xs text-muted-foreground/60 relative z-10">
-                {mediaType === "clip" ? "MP4, WebM, MOV • max 30MB" : "JPG, PNG, WebP • max 10MB"}
+                JPG, PNG, WebP • max 10MB
               </span>
             </button>
           )}
@@ -474,7 +465,7 @@ export function SharePostDialog({ onSuccess }: { onSuccess: () => void }) {
           )}
 
           <Button className="w-full" onClick={handleSubmit} disabled={isSubmitting || !mediaFile}>
-            {isSubmitting ? "Posting..." : `Post ${mediaType === "clip" ? "Clip" : "Photo"}`}
+            {isSubmitting ? "Posting..." : "Post Photo"}
           </Button>
         </div>
       </DialogContent>

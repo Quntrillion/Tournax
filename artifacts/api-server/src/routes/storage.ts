@@ -31,10 +31,6 @@ const uploadProfiles = {
     maxBytes: 5 * 1024 * 1024,
     mimeTypes: ["image/jpeg", "image/png", "image/webp"],
   },
-  clip: {
-    maxBytes: 30 * 1024 * 1024,
-    mimeTypes: ["video/mp4", "video/webm", "video/quicktime"],
-  },
 } as const;
 
 type UploadContext = keyof typeof uploadProfiles;
@@ -70,8 +66,6 @@ function hasSuspiciousPayload(buffer: Buffer, mimeType: string): boolean {
   return false;
 }
 
-const VIDEO_MIMES = new Set(["video/mp4", "video/webm", "video/quicktime"]);
-
 function validateUploadedFile(file: Express.Multer.File, context: UploadContext): { ok: true; mimeType: string } | { ok: false; status: number; error: string } {
   const profile = uploadProfiles[context];
   const claimedMime = (file.mimetype || "").toLowerCase();
@@ -83,12 +77,6 @@ function validateUploadedFile(file: Express.Multer.File, context: UploadContext)
     return { ok: false, status: 415, error: "Unsupported file type" };
   }
   const detectedMime = detectMimeType(file.buffer);
-  if (VIDEO_MIMES.has(claimedMime)) {
-    if (!detectedMime || !VIDEO_MIMES.has(detectedMime)) {
-      return { ok: false, status: 415, error: "File content does not match the selected file type" };
-    }
-    return { ok: true, mimeType: claimedMime };
-  }
   if (!detectedMime || detectedMime !== claimedMime) {
     return { ok: false, status: 415, error: "File content does not match the selected file type" };
   }
