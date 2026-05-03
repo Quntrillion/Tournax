@@ -84,10 +84,9 @@ async function serializeMatch(match: typeof matchesTable.$inferSelect, userId?: 
 
   const entryFeePool = match.filledSlots * entryFee;
   const totalPool = entryFeePool + hostContribution;
-  const isLargePool = match.filledSlots >= 8;
-  const winnersPercent = isLargePool ? 0.85 : 0.90;
   const hostPercent = hostCommissionPercent / 100;
   const platformPercent = 0.05;
+  const winnersPercent = Math.max(0, 1 - hostPercent - platformPercent);
   const livePrizePool = entryFeePool * winnersPercent + hostContribution;
   const hostCut = entryFeePool * hostPercent;
   const platformCut = entryFeePool * platformPercent;
@@ -641,7 +640,7 @@ router.post("/matches/:id/submit-result", requireAuth, async (req: Request, res:
   }
 
   const { results, screenshotUrls } = req.body as {
-    results: { participantId: number; rank: number; reward: number }[];
+    results: { participantId: number; rank: number; reward: number; kills?: number }[];
     screenshotUrls?: string[];
   };
   if (!Array.isArray(results) || results.length === 0) {
@@ -674,6 +673,7 @@ router.post("/matches/:id/submit-result", requireAuth, async (req: Request, res:
       await tx.update(matchParticipantsTable).set({
         rank: r.rank,
         reward: String(r.reward),
+        kills: typeof r.kills === "number" ? r.kills : null,
       }).where(eq(matchParticipantsTable.id, r.participantId));
 
       if (r.reward > 0) {
@@ -887,19 +887,20 @@ router.delete("/matches/:id/participants/:participantId", requireAuth, async (re
   if (!participant) { res.status(404).json({ error: "Participant not found" }); return; }
 
   await db.transaction(async (tx) => {
-    const entryFee = parseFloat(String(match.entryFee ?? 0));
-    if (entryFee > 0) {
-      await tx.execute(sql`UPDATE users SET balance = balance + ${entryFee} WHERE id = ${participant.userId}`);
+    const entryFeePerSlot = parseFloat(String(match.entryFee ?? 0));
+    const refundAmount = entryFeePerSlot * match.teamSize;
+    if (refundAmount > 0) {
+      await tx.execute(sql`UPDATE users SET balance = balance + ${refundAmount} WHERE id = ${participant.userId}`);
       await tx.insert(matchEscrowTransactionsTable).values({
         matchId: match.id,
         userId: participant.userId,
         type: "refund",
-        amount: String(entryFee),
+        amount: String(refundAmount),
       });
     }
     await tx.delete(matchPlayersTable).where(eq(matchPlayersTable.participantId, participantId));
     await tx.delete(matchParticipantsTable).where(eq(matchParticipantsTable.id, participantId));
-    await tx.execute(sql`UPDATE matches SET filled_slots = GREATEST(0, filled_slots - 1) WHERE id = ${matchId}`);
+    await tx.execute(sql`UPDATE matches SET filled_slots = GREATEST(0, filled_slots - ${match.teamSize}), escrow_balance = GREATEST(0, escrow_balance - ${refundAmount}) WHERE id = ${matchId}`);
   });
 
   try { getIO().emit("match:updated", { id: matchId }); } catch {}

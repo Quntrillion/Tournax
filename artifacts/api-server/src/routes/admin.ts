@@ -51,10 +51,7 @@ router.get("/admin/dashboard", requireAdmin, async (req: Request, res: Response)
   }, 0);
   const platformFees = completedMatches.reduce((sum, m) => {
     const totalEntryFees = m.filledSlots * parseFloat(m.entryFee as string);
-    const isLargePool = m.filledSlots >= 8;
-    const platformPercent = 0.05;
-    const hostPercent = isLargePool ? 0.10 : 0.05;
-    return sum + totalEntryFees * (platformPercent + hostPercent);
+    return sum + totalEntryFees * 0.05;
   }, 0);
 
   res.json({

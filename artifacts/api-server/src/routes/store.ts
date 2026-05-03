@@ -88,26 +88,22 @@ router.post("/store/equip/:itemId", requireAuth, async (req: Request, res: Respo
     return;
   }
 
-  const isHostOrAdmin = user.role === "host" || user.role === "admin";
+  const [freshUser] = await db
+    .select({ earlyBird: usersTable.earlyBird })
+    .from(usersTable)
+    .where(eq(usersTable.id, user.id));
 
-  if (!isHostOrAdmin) {
-    const [freshUser] = await db
-      .select({ earlyBird: usersTable.earlyBird })
-      .from(usersTable)
-      .where(eq(usersTable.id, user.id));
+  const isEarlyBird = freshUser?.earlyBird ?? false;
 
-    const isEarlyBird = freshUser?.earlyBird ?? false;
+  if (!isEarlyBird) {
+    const [owned] = await db
+      .select({ id: userCosmeticsTable.id })
+      .from(userCosmeticsTable)
+      .where(and(eq(userCosmeticsTable.userId, user.id), eq(userCosmeticsTable.itemId, itemId)));
 
-    if (!isEarlyBird) {
-      const [owned] = await db
-        .select({ id: userCosmeticsTable.id })
-        .from(userCosmeticsTable)
-        .where(and(eq(userCosmeticsTable.userId, user.id), eq(userCosmeticsTable.itemId, itemId)));
-
-      if (!owned) {
-        res.status(403).json({ error: "You don't own this item" });
-        return;
-      }
+    if (!owned) {
+      res.status(403).json({ error: "You don't own this item" });
+      return;
     }
   }
 

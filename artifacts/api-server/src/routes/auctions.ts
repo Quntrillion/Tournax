@@ -221,11 +221,13 @@ router.post("/auctions/:id/submit-result", requireAuth, async (req: Request, res
       const teamTotal = teamTotals[teamId] || 0;
       const bidders = teamBidders[teamId] || [];
       if (teamTotal === 0 || bidders.length === 0) continue;
+      const nonHostBidders = bidders.filter(b => b.userId !== auction.hostId);
+      if (nonHostBidders.length === 0) continue;
+      const lastNonHostIdx = nonHostBidders.length - 1;
       let distributed = 0;
-      for (let i = 0; i < bidders.length; i++) {
-        const bidder = bidders[i];
-        if (bidder.userId === auction.hostId) continue;
-        const isLast = i === bidders.length - 1;
+      for (let i = 0; i < nonHostBidders.length; i++) {
+        const bidder = nonHostBidders[i];
+        const isLast = i === lastNonHostIdx;
         const userReward = isLast
           ? parseFloat((teamReward - distributed).toFixed(2))
           : parseFloat(((bidder.amount / teamTotal) * teamReward).toFixed(2));

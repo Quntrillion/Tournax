@@ -499,35 +499,23 @@ function TournamentBracket({ matchId, canManage }: { matchId: number; canManage:
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["bracket", matchId],
-    queryFn: async () => {
-      const res = await customFetch(`/api/matches/${matchId}/bracket`);
-      if (!res.ok) throw new Error("not found");
-      return res.json() as Promise<{ bracketData: BracketData }>;
-    },
+    queryFn: () => customFetch<{ bracketData: BracketData }>(`/api/matches/${matchId}/bracket`),
     retry: false,
   });
 
   const { mutateAsync: createBracket, isPending: isCreating } = useMutation({
-    mutationFn: async () => {
-      const res = await customFetch(`/api/matches/${matchId}/bracket`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      if (!res.ok) { const e = await res.json(); throw new Error(e.error); }
-      return res.json();
-    },
+    mutationFn: () => customFetch(`/api/matches/${matchId}/bracket`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["bracket", matchId] }),
   });
 
   const { mutateAsync: updateBracket } = useMutation({
-    mutationFn: async (bracketData: BracketData) => {
-      const res = await customFetch(`/api/matches/${matchId}/bracket`, {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bracketData }),
-      });
-      if (!res.ok) throw new Error("Failed to update bracket");
-      return res.json();
-    },
+    mutationFn: (bracketData: BracketData) => customFetch(`/api/matches/${matchId}/bracket`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bracketData }),
+    }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["bracket", matchId] }),
   });
 
@@ -1347,12 +1335,11 @@ export default function MatchDetailPage() {
             rank: lbEdits[p.id]?.rank !== undefined ? (parseInt(lbEdits[p.id].rank) || null) : (p.rank ?? null),
           }));
           try {
-            const res = await customFetch(`/api/matches/${matchId}/leaderboard`, {
+            await customFetch(`/api/matches/${matchId}/leaderboard`, {
               method: "PUT",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ entries }),
             });
-            if (!res.ok) throw new Error();
             toast({ title: "Leaderboard updated!" });
             setLbEdits({});
             queryClient.invalidateQueries({ queryKey: ["getMatchPlayers", matchId] });
@@ -1483,7 +1470,7 @@ export default function MatchDetailPage() {
                             )}
                             {p.reward != null && parseFloat(p.reward) > 0 && (
                               <div className="flex flex-col items-center">
-                                <span className="text-sm font-bold text-amber-400">₹{parseFloat(p.reward).toFixed(0)}</span>
+                                <GoldCoin amount={parseFloat(p.reward).toFixed(0)} className="text-sm font-bold text-amber-400" />
                                 <span className="text-[10px] text-muted-foreground">won</span>
                               </div>
                             )}

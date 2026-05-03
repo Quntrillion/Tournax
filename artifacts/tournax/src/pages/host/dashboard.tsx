@@ -695,17 +695,10 @@ function PlayerManagementDialog({ match, onAction }: { match: any; onAction: () 
   const { data: participants, isLoading, refetch } = useGetMatchPlayers(match.id, { query: { enabled: open } as any });
 
   const { mutateAsync: kickPlayer, isPending: isKicking } = useMutation({
-    mutationFn: async (participantId: number) => {
-      const res = await fetch(`/api/matches/${match.id}/participants/${participantId}`, {
+    mutationFn: (participantId: number) =>
+      customFetch(`/api/matches/${match.id}/participants/${participantId}`, {
         method: "DELETE",
-        credentials: "include",
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to kick player");
-      }
-      return res.json();
-    },
+      }),
     onSuccess: () => {
       refetch();
       queryClient.invalidateQueries({ queryKey: ["matches"] });
