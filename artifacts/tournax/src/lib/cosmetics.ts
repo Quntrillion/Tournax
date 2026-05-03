@@ -26,6 +26,14 @@ const COSMETICS: CosmeticMeta[] = [
   { id: "banner-firestorm",  category: "banner_animation", name: "Firestorm",   emoji: "🔥", cssValue: "firestorm" },
   { id: "banner-star-night", category: "banner_animation", name: "Starry Snowfall", emoji: "🌌", cssValue: "star-night" },
   { id: "banner-night-stars", category: "banner_animation", name: "Night Stars", emoji: "⭐", cssValue: "night-stars" },
+  { id: "banner-dragon-sky", category: "banner_animation", name: "Dragon Sky", emoji: "🐉", cssValue: "dragon-sky" },
+  { id: "banner-samurai-wave", category: "banner_animation", name: "Samurai Wave", emoji: "🥷", cssValue: "samurai-wave" },
+  { id: "banner-neon-grid", category: "banner_animation", name: "Neon Grid", emoji: "🟪", cssValue: "neon-grid" },
+  { id: "banner-vortex", category: "banner_animation", name: "Vortex Rush", emoji: "🌀", cssValue: "vortex" },
+  { id: "banner-lightning", category: "banner_animation", name: "Lightning Storm", emoji: "⚡", cssValue: "lightning" },
+  { id: "banner-aurora", category: "banner_animation", name: "Aurora Drift", emoji: "🌈", cssValue: "aurora" },
+  { id: "banner-void", category: "banner_animation", name: "Void Portal", emoji: "🕳️", cssValue: "void" },
+  { id: "banner-synthwave", category: "banner_animation", name: "Synthwave", emoji: "🌃", cssValue: "synthwave" },
 ];
 
 const MAP = new Map(COSMETICS.map(c => [c.id, c]));

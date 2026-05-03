@@ -34,5 +34,13 @@ pub fn get_store_items() -> Vec<CosmeticItem> {
         CosmeticItem { id: "banner-firestorm",  category: "banner_animation", name: "Firestorm",       description: "Blazing fire waves and ember particles for your banner", emoji: "🔥", cost: 120, css_value: "firestorm" },
         CosmeticItem { id: "banner-star-night", category: "banner_animation", name: "Starry Snowfall", description: "Galaxy night sky with drifting snow and stars",           emoji: "🌌", cost: 140, css_value: "star-night" },
         CosmeticItem { id: "banner-night-stars",category: "banner_animation", name: "Night Stars",     description: "Deep night sky with twinkling stars shimmering across your banner", emoji: "⭐", cost: 150, css_value: "night-stars" },
+        CosmeticItem { id: "banner-dragon-sky", category: "banner_animation", name: "Dragon Sky",      description: "Flying dragon silhouette across a stormy sky",             emoji: "🐉", cost: 160, css_value: "dragon-sky" },
+        CosmeticItem { id: "banner-samurai-wave",category: "banner_animation", name: "Samurai Wave",   description: "Samurai spirit with flowing wave energy and katana trails", emoji: "🥷", cost: 170, css_value: "samurai-wave" },
+        CosmeticItem { id: "banner-neon-grid",   category: "banner_animation", name: "Neon Grid",      description: "Retro neon cyber grid with fast-moving light lines",       emoji: "🟪", cost: 150, css_value: "neon-grid" },
+        CosmeticItem { id: "banner-vortex",      category: "banner_animation", name: "Vortex Rush",    description: "Spinning energy vortex with high-speed gaming motion",     emoji: "🌀", cost: 180, css_value: "vortex" },
+        CosmeticItem { id: "banner-lightning",   category: "banner_animation", name: "Lightning Storm", description: "Storm clouds with electric lightning flashes",             emoji: "⚡", cost: 175, css_value: "lightning" },
+        CosmeticItem { id: "banner-aurora",      category: "banner_animation", name: "Aurora Drift",   description: "Northern lights drifting across the sky",                 emoji: "🌈", cost: 165, css_value: "aurora" },
+        CosmeticItem { id: "banner-void",        category: "banner_animation", name: "Void Portal",    description: "Dark sci-fi portal with glowing edges",                   emoji: "🕳️", cost: 190, css_value: "void" },
+        CosmeticItem { id: "banner-synthwave",   category: "banner_animation", name: "Synthwave",      description: "80s synthwave skyline with neon sunset motion",           emoji: "🌃", cost: 155, css_value: "synthwave" },
     ]
 }
