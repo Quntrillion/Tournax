@@ -582,7 +582,7 @@ async fn join_match(
                 .fetch_optional(&state.db).await?
             {
                 let _ = sqlx::query!("UPDATE referrals SET completed = true, referrer_rewarded = true WHERE id = $1", referral.id).execute(&state.db).await;
-                let _ = sqlx::query!("UPDATE users SET balance = balance + 3 WHERE id = $1", referral.referrer_id).execute(&state.db).await;
+                let _ = sqlx::query!("UPDATE users SET silver_coins = silver_coins + 3 WHERE id = $1", referral.referrer_id).execute(&state.db).await;
                 let bonus_until = (chrono::Utc::now() + chrono::Duration::days(5)).format("%Y-%m-%d").to_string();
                 let _ = sqlx::query!("UPDATE users SET referral_bonus_until = $1 WHERE id = $2", bonus_until, user.id).execute(&state.db).await;
             }
