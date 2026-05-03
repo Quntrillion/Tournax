@@ -284,7 +284,7 @@ function ReferralDialog({ open, onClose, referralStats, codeCopied, linkCopied, 
           </div>
           {referralStats?.bonusActive && referralStats?.bonusUntil && (
             <div className="bg-green-500/10 border border-green-500/25 rounded-xl px-3 py-2 text-xs text-green-400">
-              🎁 +1 TournaX Coin bonus on Win 3 Matches task active until {referralStats.bonusUntil}
+              🎁 +1 Store Token bonus on Win 3 Matches task active until {referralStats.bonusUntil}
             </div>
           )}
           <div className="bg-secondary/40 rounded-xl px-3 py-2 space-y-1">
