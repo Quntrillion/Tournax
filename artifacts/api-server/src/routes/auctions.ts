@@ -190,6 +190,8 @@ router.post("/auctions/:id/submit-result", requireAuth, async (req: Request, res
   const totalPool = bids.reduce((s, b) => s + parseFloat(b.amount as string), 0);
   const platformFee = parseFloat((totalPool * 0.12).toFixed(2));
   const remainingPool = parseFloat((totalPool - platformFee).toFixed(2));
+  const hostCommission = parseFloat((platformFee * 0.5).toFixed(2));
+  const platformShare = parseFloat((platformFee - hostCommission).toFixed(2));
 
   const teamTotals: Record<number, number> = {};
   const teamBidders: Record<number, { userId: number; amount: number }[]> = {};
@@ -209,6 +211,11 @@ router.post("/auctions/:id/submit-result", requireAuth, async (req: Request, res
   };
 
   await db.transaction(async (tx) => {
+    const existingResult = await tx.select().from(auctionResultsTable).where(eq(auctionResultsTable.auctionId, auctionId));
+    if (existingResult.length > 0) {
+      throw new Error("Result already submitted");
+    }
+
     for (const [teamIdStr, teamReward] of Object.entries(teamRewards)) {
       const teamId = Number(teamIdStr);
       const teamTotal = teamTotals[teamId] || 0;
@@ -217,6 +224,7 @@ router.post("/auctions/:id/submit-result", requireAuth, async (req: Request, res
       let distributed = 0;
       for (let i = 0; i < bidders.length; i++) {
         const bidder = bidders[i];
+        if (bidder.userId === auction.hostId) continue;
         const isLast = i === bidders.length - 1;
         const userReward = isLast
           ? parseFloat((teamReward - distributed).toFixed(2))
@@ -227,6 +235,7 @@ router.post("/auctions/:id/submit-result", requireAuth, async (req: Request, res
         }
       }
     }
+    await tx.execute(sql`UPDATE users SET balance = balance + ${hostCommission} WHERE id = ${auction.hostId}`);
     await tx.insert(auctionResultsTable).values({
       auctionId,
       firstTeamId: Number(firstTeamId),
@@ -238,7 +247,7 @@ router.post("/auctions/:id/submit-result", requireAuth, async (req: Request, res
     await tx.update(auctionsTable).set({ status: "completed" }).where(eq(auctionsTable.id, auctionId));
   });
 
-  res.json({ success: true, message: "Result submitted and rewards distributed!" });
+  res.json({ success: true, message: "Result submitted and rewards distributed!", platformShare, hostCommission });
 });
 
 router.post("/auctions/:auctionId/teams", requireAuth, async (req: Request, res: Response) => {
