@@ -702,125 +702,154 @@ export default function SettingsPage() {
 
   if (!user) return null;
 
+  const ownedFrame = getFrameClass((user as any).equippedFrame);
+  const ownedBadge = getBadgeEmoji((user as any).equippedBadge);
+  const ownedColor = getHandleColorClass((user as any).equippedHandleColor);
+  const coins = user.silverCoins ?? 0;
+  const streak = dailyTasks?.loginStreak ?? 0;
+  const referralTotal = referralStats?.totalReferrals ?? 0;
+  const referralDone = referralStats?.completedReferrals ?? 0;
+
   return (
     <AppLayout showBack backHref="/profile" title="Settings">
       <div className="space-y-4 pb-6">
-
-        {/* Single unified settings card */}
-        <div className="bg-card border border-card-border rounded-2xl overflow-hidden">
-          {/* Account Info */}
-          <div className="flex items-center gap-3 px-4 py-4 border-b border-border">
-            <AvatarDisplay
-              avatar={user.avatar}
-              className={cn("w-14 h-14 rounded-2xl text-2xl shrink-0", getFrameClass((user as any).equippedFrame))}
-            />
-            <div className="flex-1 min-w-0">
-              <div className="font-bold text-base flex items-center gap-1.5">
-                {user.name || "Player"}
-                {getBadgeEmoji((user as any).equippedBadge) && (
-                  <span className="text-sm">{getBadgeEmoji((user as any).equippedBadge)}</span>
-                )}
+        <div className="relative overflow-hidden rounded-3xl border border-violet-500/20 bg-gradient-to-br from-[#0d0118] via-[#100a1f] to-[#060612]">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(139,92,246,0.20),transparent_60%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,rgba(59,130,246,0.14),transparent_60%)]" />
+          <div className="relative p-5">
+            <div className="flex items-start gap-4">
+              <div className="relative">
+                <AvatarDisplay avatar={user.avatar} className={cn("w-16 h-16 rounded-2xl text-2xl shrink-0 shadow-[0_0_20px_4px_rgba(139,92,246,0.25)]", ownedFrame)} />
+                {ownedBadge && <div className="absolute -bottom-2 -right-2 w-7 h-7 rounded-full bg-black/70 border border-white/10 flex items-center justify-center text-sm">{ownedBadge}</div>}
               </div>
-              <p className={cn("text-sm truncate", getHandleColorClass((user as any).equippedHandleColor) ?? "text-muted-foreground")}>
-                @{user.handle || user.email}
-              </p>
-              <p className="text-xs text-muted-foreground truncate mt-0.5">{user.email}</p>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-lg font-black text-white truncate">{user.name || "Player"}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-violet-300 bg-violet-500/10 border border-violet-500/20 px-2 py-0.5 rounded-full">{user.role}</span>
+                </div>
+                <p className={cn("text-sm font-semibold truncate mt-0.5", ownedColor ?? "text-muted-foreground")}>@{user.handle || user.email}</p>
+                <p className="text-xs text-white/45 truncate">{user.email}</p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              <div className="rounded-2xl bg-white/5 border border-white/10 p-3">
+                <p className="text-[10px] text-white/40 uppercase tracking-widest">Coins</p>
+                <div className="mt-2 flex items-center gap-1.5"><GoldCoinIcon size="sm" /><span className="font-black text-white">{coins}</span></div>
+              </div>
+              <div className="rounded-2xl bg-white/5 border border-white/10 p-3">
+                <p className="text-[10px] text-white/40 uppercase tracking-widest">Streak</p>
+                <div className="mt-2 flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-orange-400" /><span className="font-black text-white">{streak}</span></div>
+              </div>
+              <div className="rounded-2xl bg-white/5 border border-white/10 p-3">
+                <p className="text-[10px] text-white/40 uppercase tracking-widest">Referrals</p>
+                <div className="mt-2 flex items-center gap-1.5"><Gift className="w-3.5 h-3.5 text-emerald-400" /><span className="font-black text-white">{referralDone}/{referralTotal}</span></div>
+              </div>
             </div>
           </div>
-
-          <div className="divide-y divide-border">
-            {/* Player-only rows */}
-            {user.role === "player" && (
-              <>
-                <button className="flex items-center justify-between w-full px-4 py-3 hover:bg-secondary/40 transition-colors" onClick={() => setQuestOpen(true)}>
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-orange-500/15 flex items-center justify-center">
-                      <Flame className="w-4 h-4 text-orange-500" />
-                    </div>
-                    <span className="text-sm font-medium">Daily Streak</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {(dailyTasks?.loginStreak ?? 0) > 0 && (
-                      <span className="flex items-center gap-1 text-[11px] font-bold bg-orange-500/15 text-orange-400 border border-orange-500/25 px-2 py-0.5 rounded-full">
-                        <Flame className="w-3 h-3" /> {dailyTasks?.loginStreak}
-                      </span>
-                    )}
-                    <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                  </div>
-                </button>
-                <SettingRow icon={Gift} iconBg="bg-emerald-500/15" iconColor="text-emerald-400" label="Referral Program" onClick={() => setReferralOpen(true)} />
-                <SettingRow icon={Medal} iconBg="bg-yellow-500/15" iconColor="text-yellow-400" label="Esports Player" onClick={() => setEsportsOpen(true)} />
-                <SettingRow icon={ClipboardList} iconBg="bg-primary/15" iconColor="text-primary" label="Apply for Host" onClick={() => setApplyOpen(true)} />
-              </>
-            )}
-
-            {/* Store - for players and hosts */}
-            {(user.role === "player" || user.role === "host") && (
-              <Link href="/store">
-                <button className="flex items-center justify-between w-full px-4 py-3 hover:bg-secondary/40 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-violet-500/15 flex items-center justify-center">
-                      <ShoppingBag className="w-4 h-4 text-violet-400" />
-                    </div>
-                    <span className="text-sm font-medium">Cosmetics Store</span>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                </button>
-              </Link>
-            )}
-
-            <button
-              className="flex items-center justify-between w-full px-4 py-3 hover:bg-secondary/40 transition-colors"
-              onClick={() => setLanguageOpen(true)}
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-blue-500/15 flex items-center justify-center">
-                  <Languages className="w-4 h-4 text-blue-400" />
-                </div>
-                <div className="flex flex-col items-start">
-                  <span className="text-sm font-medium">Language / भाषा</span>
-                  <span className="text-[10px] text-muted-foreground">{language === "hi" ? "हिंदी" : "English"}</span>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-muted-foreground" />
-            </button>
-
-            <button
-              className="flex items-center justify-between w-full px-4 py-3 hover:bg-secondary/40 transition-colors"
-              onClick={() => setThemeOpen(true)}
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-violet-500/15 flex items-center justify-center">
-                  {theme === "light" ? (
-                    <Sun className="w-4 h-4 text-violet-400" />
-                  ) : theme === "dark" ? (
-                    <Moon className="w-4 h-4 text-violet-400" />
-                  ) : (
-                    <Monitor className="w-4 h-4 text-violet-400" />
-                  )}
-                </div>
-                <div className="flex flex-col items-start">
-                  <span className="text-sm font-medium">Theme / थीम</span>
-                  <span className="text-[10px] text-muted-foreground capitalize">
-                    {theme === "system" ? "System Default" : theme === "light" ? "Light" : "Dark"}
-                  </span>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-muted-foreground" />
-            </button>
-
-            <SettingRow icon={Flag} iconBg="bg-red-500/15" iconColor="text-red-400" label="Raise a Complaint" onClick={() => setComplaintOpen(true)} />
-            <SettingRow icon={FileText} iconBg="bg-primary/15" iconColor="text-primary" label="Terms & Policies" onClick={() => setTermsOpen(true)} />
-
-            {/* Logout */}
-            <button className="flex items-center gap-3 w-full px-4 py-3 hover:bg-destructive/5 transition-colors" onClick={handleLogout}>
-              <div className="w-9 h-9 rounded-xl bg-destructive/15 flex items-center justify-center">
-                <LogOut className="w-4 h-4 text-destructive" />
-              </div>
-              <span className="text-sm font-medium text-destructive">Log Out</span>
-            </button>
-          </div>
         </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          {user.role === "player" && (
+            <>
+              <button className="rounded-2xl border border-border bg-card/80 p-4 text-left hover:border-orange-500/30 hover:bg-orange-500/5 transition-all" onClick={() => setQuestOpen(true)}>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold">Daily Streak</div>
+                    <div className="text-[11px] text-muted-foreground">Check-in rewards</div>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-orange-500/15 flex items-center justify-center"><Flame className="w-5 h-5 text-orange-400" /></div>
+                </div>
+              </button>
+              <button className="rounded-2xl border border-border bg-card/80 p-4 text-left hover:border-emerald-500/30 hover:bg-emerald-500/5 transition-all" onClick={() => setReferralOpen(true)}>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold">Referral</div>
+                    <div className="text-[11px] text-muted-foreground">Earn store tokens</div>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/15 flex items-center justify-center"><Gift className="w-5 h-5 text-emerald-400" /></div>
+                </div>
+              </button>
+              <button className="rounded-2xl border border-border bg-card/80 p-4 text-left hover:border-yellow-500/30 hover:bg-yellow-500/5 transition-all" onClick={() => setEsportsOpen(true)}>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold">Esports Player</div>
+                    <div className="text-[11px] text-muted-foreground">Competitive access</div>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-yellow-500/15 flex items-center justify-center"><Medal className="w-5 h-5 text-yellow-400" /></div>
+                </div>
+              </button>
+              <button className="rounded-2xl border border-border bg-card/80 p-4 text-left hover:border-primary/30 hover:bg-primary/5 transition-all" onClick={() => setApplyOpen(true)}>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold">Apply Host</div>
+                    <div className="text-[11px] text-muted-foreground">Become a host</div>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center"><ClipboardList className="w-5 h-5 text-primary" /></div>
+                </div>
+              </button>
+            </>
+          )}
+          {(user.role === "player" || user.role === "host") && (
+            <Link href="/store">
+              <button className="rounded-2xl border border-border bg-card/80 p-4 text-left hover:border-violet-500/30 hover:bg-violet-500/5 transition-all w-full h-full">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold">Store</div>
+                    <div className="text-[11px] text-muted-foreground">Cosmetics & tokens</div>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-violet-500/15 flex items-center justify-center"><ShoppingBag className="w-5 h-5 text-violet-400" /></div>
+                </div>
+              </button>
+            </Link>
+          )}
+          <button className="rounded-2xl border border-border bg-card/80 p-4 text-left hover:border-blue-500/30 hover:bg-blue-500/5 transition-all" onClick={() => setLanguageOpen(true)}>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-sm font-bold">Language</div>
+                <div className="text-[11px] text-muted-foreground">{language === "hi" ? "हिंदी" : "English"}</div>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-blue-500/15 flex items-center justify-center"><Languages className="w-5 h-5 text-blue-400" /></div>
+            </div>
+          </button>
+          <button className="rounded-2xl border border-border bg-card/80 p-4 text-left hover:border-violet-500/30 hover:bg-violet-500/5 transition-all" onClick={() => setThemeOpen(true)}>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-sm font-bold">Theme</div>
+                <div className="text-[11px] text-muted-foreground capitalize">{theme === "system" ? "System" : theme}</div>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-violet-500/15 flex items-center justify-center">{theme === "light" ? <Sun className="w-5 h-5 text-violet-400" /> : theme === "dark" ? <Moon className="w-5 h-5 text-violet-400" /> : <Monitor className="w-5 h-5 text-violet-400" />}</div>
+            </div>
+          </button>
+          <button className="rounded-2xl border border-border bg-card/80 p-4 text-left hover:border-red-500/30 hover:bg-red-500/5 transition-all" onClick={() => setComplaintOpen(true)}>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-sm font-bold">Complaint</div>
+                <div className="text-[11px] text-muted-foreground">Raise an issue</div>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-red-500/15 flex items-center justify-center"><Flag className="w-5 h-5 text-red-400" /></div>
+            </div>
+          </button>
+          <button className="rounded-2xl border border-border bg-card/80 p-4 text-left hover:border-primary/30 hover:bg-primary/5 transition-all" onClick={() => setTermsOpen(true)}>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-sm font-bold">Terms</div>
+                <div className="text-[11px] text-muted-foreground">Policies & rules</div>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center"><FileText className="w-5 h-5 text-primary" /></div>
+            </div>
+          </button>
+        </div>
+
+        <button className="w-full rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3 flex items-center justify-between hover:bg-destructive/10 transition-colors" onClick={handleLogout}>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-destructive/15 flex items-center justify-center"><LogOut className="w-5 h-5 text-destructive" /></div>
+            <div className="text-left">
+              <div className="text-sm font-bold text-destructive">Log Out</div>
+              <div className="text-[11px] text-muted-foreground">Exit your account</div>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-muted-foreground" />
+        </button>
 
         <p className="text-center text-[10px] text-muted-foreground/50">TournaX v2.1 · All rights reserved</p>
       </div>
