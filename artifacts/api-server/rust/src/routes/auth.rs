@@ -274,7 +274,7 @@ async fn verify_register(
                 .await;
             let today = today_str();
             let _ = sqlx::query!(
-                "UPDATE users SET daily_task_date = $1, daily_invite_shared = 1, silver_coins = silver_coins + 10 WHERE id = $2",
+                "UPDATE users SET daily_task_date = $1, daily_invite_shared = 1 WHERE id = $2",
                 today, ref_id
             )
             .execute(&state.db)

@@ -60,7 +60,7 @@ async fn apply_referral(
     .execute(&state.db)
     .await?;
 
-    Ok(Json(json!({ "success": true, "message": "Referral code applied! Play 5 paid matches to unlock your bonus." })))
+    Ok(Json(json!({ "success": true, "message": "Referral code applied! Play 5 paid matches to unlock Store Tokens." })))
 }
 
 async fn referral_stats(

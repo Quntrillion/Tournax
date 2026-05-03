@@ -35,7 +35,7 @@ async fn list_items(
         owned_rows.into_iter().map(|r| r.item_id).collect();
 
     let user_data = sqlx::query!(
-        "SELECT equipped_frame, equipped_badge, equipped_handle_color, profile_animation, early_bird FROM users WHERE id = $1",
+        "SELECT equipped_frame, equipped_badge, equipped_handle_color, profile_animation, early_bird, COALESCE(silver_coins, 0) AS silver_coins FROM users WHERE id = $1",
         user.id
     )
     .fetch_one(&state.db)
@@ -91,15 +91,15 @@ async fn buy_item(
         if already.is_some() {
             return Err(bad_request("You already own this item"));
         }
-        let balance = sqlx::query!("SELECT COALESCE(balance, 0)::float8 AS balance FROM users WHERE id = $1", user.id)
+        let balance = sqlx::query!("SELECT COALESCE(silver_coins, 0)::float8 AS balance FROM users WHERE id = $1", user.id)
             .fetch_one(&state.db)
             .await?
             .balance
             .unwrap_or(0.0);
         if balance < item.cost as f64 {
-            return Err(bad_request("Not enough TournaX Coins"));
+            return Err(bad_request("Not enough Store Tokens"));
         }
-        sqlx::query!("UPDATE users SET balance = balance - $1 WHERE id = $2 AND balance >= $1", item.cost as f64, user.id)
+        sqlx::query!("UPDATE users SET silver_coins = silver_coins - $1 WHERE id = $2 AND silver_coins >= $1", item.cost, user.id)
             .execute(&state.db)
             .await?;
         sqlx::query!("INSERT INTO user_cosmetics (user_id, item_id, category) VALUES ($1, $2, $3)", user.id, item.id, item.category)
@@ -119,7 +119,7 @@ async fn buy_item(
     }
 
     let fresh_user = sqlx::query!(
-        "SELECT COALESCE(balance, 0)::float8 AS balance, early_bird FROM users WHERE id = $1",
+        "SELECT COALESCE(silver_coins, 0)::float8 AS balance, early_bird FROM users WHERE id = $1",
         user.id
     )
     .fetch_one(&state.db)
@@ -142,15 +142,15 @@ async fn buy_item(
     let balance = fresh_user.balance.unwrap_or(0.0);
     if balance < item.cost as f64 {
         return Err(bad_request(format!(
-            "Not enough TournaX Coins. You need {}, you have {}.",
+            "Not enough Store Tokens. You need {}, you have {}.",
             item.cost,
             balance.floor() as i64
         )));
     }
 
     sqlx::query!(
-        "UPDATE users SET balance = balance - $1 WHERE id = $2 AND balance >= $1",
-        item.cost as f64, user.id
+        "UPDATE users SET silver_coins = silver_coins - $1 WHERE id = $2 AND silver_coins >= $1",
+        item.cost, user.id
     )
     .execute(&state.db)
     .await?;

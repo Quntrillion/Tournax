@@ -202,7 +202,7 @@ function PreviewDialog({
           <div className="flex items-center gap-1.5">
             <GoldCoinIcon size="md" />
             <span className="font-bold text-lg">{item.cost}</span>
-            <span className="text-xs text-muted-foreground ml-0.5">coins</span>
+            <span className="text-xs text-muted-foreground ml-0.5">Store Tokens</span>
           </div>
           <Button
             size="sm"
