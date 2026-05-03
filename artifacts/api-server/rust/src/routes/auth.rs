@@ -84,14 +84,43 @@ async fn fetch_user_by_email(db: &sqlx::PgPool, email: &str) -> Result<Option<Db
         .map_err(AppError::Sqlx)?)
 }
 
+/// Returns (item_id, category, reward_name, reward_emoji, bonus_coins) for the milestone, or None
+fn streak_milestone_reward(streak: i32) -> Option<(&'static str, &'static str, &'static str, &'static str, i32)> {
+    match streak {
+        3  => Some(("badge-warrior",      "badge",            "Warrior Badge",       "⚔️", 30)),
+        7  => Some(("frame-fire",          "frame",            "Fire Ring Frame",     "🔥", 50)),
+        15 => Some(("banner-rainfall",     "banner_animation", "Rain Banner Effect",  "🌧️", 75)),
+        30 => Some(("frame-neon",          "frame",            "Neon Ring Frame",     "⚡", 100)),
+        45 => Some(("banner-firestorm",    "banner_animation", "Firestorm Banner",    "🔥", 150)),
+        60 => Some(("frame-legend",        "frame",            "Legend Aura Frame",   "👑", 250)),
+        _  => None,
+    }
+}
+
 async fn gift_streak_reward_if_needed(db: &sqlx::PgPool, user_id: i32, streak: i32) {
-    if streak == 15 {
+    if let Some((item_id, category, _, _, bonus_coins)) = streak_milestone_reward(streak) {
         let _ = sqlx::query!(
-            "INSERT INTO user_cosmetics (user_id, item_id, category) VALUES ($1, 'banner-rainfall', 'banner_animation') ON CONFLICT DO NOTHING",
-            user_id
+            "INSERT INTO user_cosmetics (user_id, item_id, category) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+            user_id, item_id, category
         )
         .execute(db)
         .await;
+        // Gift bonus coins at milestone
+        let _ = sqlx::query!(
+            "UPDATE users SET silver_coins = silver_coins + $1 WHERE id = $2",
+            bonus_coins, user_id
+        )
+        .execute(db)
+        .await;
+        // Extra milestone at day 60: also gift badge-legend
+        if streak == 60 {
+            let _ = sqlx::query!(
+                "INSERT INTO user_cosmetics (user_id, item_id, category) VALUES ($1, 'badge-legend', 'badge') ON CONFLICT DO NOTHING",
+                user_id
+            )
+            .execute(db)
+            .await;
+        }
     }
 }
 
@@ -431,37 +460,77 @@ async fn logout(_auth: AuthUser) -> Result<Json<Value>> {
 
 // ─── daily-checkin ───────────────────────────────────────────────────────────
 
+fn build_milestone_plan() -> Vec<Value> {
+    vec![
+        json!({ "day": 3,  "reward": "Warrior Badge",     "emoji": "⚔️",  "type": "badge",   "bonusCoins": 30 }),
+        json!({ "day": 7,  "reward": "Fire Ring Frame",    "emoji": "🔥",  "type": "frame",   "bonusCoins": 50 }),
+        json!({ "day": 15, "reward": "Rain Banner Effect", "emoji": "🌧️",  "type": "banner",  "bonusCoins": 75 }),
+        json!({ "day": 30, "reward": "Neon Ring Frame",    "emoji": "⚡",  "type": "frame",   "bonusCoins": 100 }),
+        json!({ "day": 45, "reward": "Firestorm Banner",   "emoji": "🔥",  "type": "banner",  "bonusCoins": 150 }),
+        json!({ "day": 60, "reward": "Legend Aura + Badge","emoji": "👑",  "type": "legendary","bonusCoins": 250 }),
+    ]
+}
+
 async fn daily_checkin(
     State(state): State<Arc<AppState>>,
     AuthUser(user): AuthUser,
 ) -> Result<Json<Value>> {
     let today = today_str();
+    let milestones = build_milestone_plan();
+
     if user.last_login_date.as_deref() == Some(today.as_str()) {
         return Ok(Json(json!({
-            "claimed": false, "bonus": 0,
+            "claimed": false,
+            "bonus": 0,
             "silverCoins": user.silver_coins.unwrap_or(0),
             "loginStreak": user.login_streak.unwrap_or(0),
+            "maxStreak": user.max_streak.unwrap_or(0),
+            "milestones": milestones,
+            "milestoneReward": null,
         })));
     }
+
     let referral_bonus = if user.referral_bonus_until.as_deref().map(|d| d >= today.as_str()).unwrap_or(false) { 1 } else { 0 };
-    let total_bonus = 5 + referral_bonus;
+    let base_bonus = 5 + referral_bonus;
     let yesterday = yesterday_str();
-    let new_streak = if user.last_login_date.as_deref() == Some(yesterday.as_str()) { user.login_streak.unwrap_or(0) + 1 } else { 1 };
+    let new_streak = if user.last_login_date.as_deref() == Some(yesterday.as_str()) {
+        user.login_streak.unwrap_or(0) + 1
+    } else { 1 };
     let new_max = std::cmp::max(new_streak, user.max_streak.unwrap_or(0));
+
+    // Check for milestone reward
+    let milestone_info = streak_milestone_reward(new_streak);
+    let milestone_bonus = milestone_info.map(|(_, _, _, _, coins)| coins).unwrap_or(0);
+    let total_bonus = base_bonus + milestone_bonus;
+
     let updated = sqlx::query!(
         "UPDATE users SET last_login_date = $1, silver_coins = silver_coins + $2, login_streak = $3, max_streak = $4 WHERE id = $5 RETURNING silver_coins",
         today, total_bonus, new_streak, new_max, user.id
     )
     .fetch_one(&state.db)
     .await?;
+
     gift_streak_reward_if_needed(&state.db, user.id, new_streak).await;
+
+    let milestone_reward_val = milestone_info.map(|(item_id, _, name, emoji, bonus_coins)| {
+        json!({
+            "itemId": item_id,
+            "name": name,
+            "emoji": emoji,
+            "bonusCoins": bonus_coins,
+        })
+    });
+
     Ok(Json(json!({
         "claimed": true,
         "bonus": total_bonus,
+        "baseBonus": base_bonus,
         "referralBonus": referral_bonus,
         "silverCoins": updated.silver_coins.unwrap_or(0),
         "loginStreak": new_streak,
-        "streakReward": if new_streak == 15 { Some("banner-rainfall") } else { None::<&str> },
+        "maxStreak": new_max,
+        "milestones": milestones,
+        "milestoneReward": milestone_reward_val,
     })))
 }
 

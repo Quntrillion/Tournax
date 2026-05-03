@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link } from "wouter";
-import { Search, Users, Trophy, SlidersHorizontal, X, Check, Flame, Star, Coins, CheckCircle2, CloudRain, Gamepad2, PartyPopper, Sparkles, ArrowRight } from "lucide-react";
+import { Search, Users, Trophy, SlidersHorizontal, X, Check, Flame, Coins, CheckCircle2, Gamepad2, Sparkles, ArrowRight, Crown } from "lucide-react";
 import { customFetch } from "@workspace/api-client-react";
 import { useAuth } from "@/contexts/useAuth";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -13,153 +13,379 @@ import { cn } from "@/lib/utils";
 const STREAK_SESSION_KEY = "tournax_streak_popup_shown";
 const STORE_FOCUS_KEY = "tournax_store_focus_item";
 
+interface MilestoneInfo {
+  day: number;
+  reward: string;
+  emoji: string;
+  type: string;
+  bonusCoins: number;
+}
+
+interface MilestoneReward {
+  itemId: string;
+  name: string;
+  emoji: string;
+  bonusCoins: number;
+}
+
 interface CheckinResult {
   claimed: boolean;
   bonus: number;
+  baseBonus?: number;
   silverCoins: number;
   loginStreak: number;
-  streakReward?: string | null;
+  maxStreak?: number;
+  milestones?: MilestoneInfo[];
+  milestoneReward?: MilestoneReward | null;
 }
+
+const MILESTONES: MilestoneInfo[] = [
+  { day: 3,  reward: "Warrior Badge",      emoji: "⚔️", type: "badge",    bonusCoins: 30 },
+  { day: 7,  reward: "Fire Ring Frame",     emoji: "🔥", type: "frame",    bonusCoins: 50 },
+  { day: 15, reward: "Rain Banner Effect",  emoji: "🌧️", type: "banner",   bonusCoins: 75 },
+  { day: 30, reward: "Neon Ring Frame",     emoji: "⚡", type: "frame",    bonusCoins: 100 },
+  { day: 45, reward: "Firestorm Banner",    emoji: "🔥", type: "banner",   bonusCoins: 150 },
+  { day: 60, reward: "Legend Aura + Badge", emoji: "👑", type: "legendary",bonusCoins: 250 },
+];
+
 
 function DailyStreakPopup({ result, onClose }: { result: CheckinResult; onClose: () => void }) {
   const streak = result.loginStreak;
-  const MILESTONE_DAYS = [1, 3, 7, 15];
-  const streakPct = Math.min(100, (streak / 15) * 100);
-  const rainUnlocked = streak >= 15;
+  const milestones = result.milestones ?? MILESTONES;
+  const milestoneReward = result.milestoneReward;
+  const isMilestone = !!milestoneReward;
+
+  const nextMilestone = MILESTONES.find(m => m.day > streak);
+  const daysToNext = nextMilestone ? nextMilestone.day - streak : 0;
+  const lastMilestonePassed = MILESTONES.filter(m => m.day <= streak).pop();
+
+  // Build 60-day calendar grid
+  const TOTAL_DAYS = 60;
+  const milestoneSet = new Set(MILESTONES.map(m => m.day));
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // Scroll so today's day is roughly centered
+    if (scrollRef.current) {
+      const dayWidth = 44; // px per cell approx
+      const containerWidth = scrollRef.current.clientWidth;
+      const targetScroll = (streak - 1) * dayWidth - containerWidth / 2 + dayWidth / 2;
+      scrollRef.current.scrollLeft = Math.max(0, targetScroll);
+    }
+  }, [streak]);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: "rgba(0,0,0,0.75)", backdropFilter: "blur(4px)" }}
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center p-0 sm:p-4"
+      style={{ backgroundColor: "rgba(0,0,0,0.80)", backdropFilter: "blur(6px)" }}
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-        style={{ animation: "streak-popup-in 0.4s cubic-bezier(0.34,1.56,0.64,1) both" }}
+        className="relative w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl"
+        onClick={e => e.stopPropagation()}
+        style={{ animation: "daily-popup-in 0.45s cubic-bezier(0.34,1.56,0.64,1) both" }}
       >
-        {/* Rain background */}
-        <div className="profile-banner-rainfall absolute inset-0" style={{ borderRadius: "inherit" }} />
+        {/* Background gradient */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background: isMilestone
+              ? "linear-gradient(160deg, #1a0a2e 0%, #0f1e3a 40%, #1a1008 100%)"
+              : "linear-gradient(160deg, #0a1628 0%, #0f1e2e 50%, #0a1218 100%)",
+          }}
+        />
 
-        {/* Content */}
-        <div className="relative z-10 px-6 pt-8 pb-6">
-          {/* Close */}
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
-          >
-            <X className="w-4 h-4 text-white" />
-          </button>
-
-          {/* Header */}
-          <div className="text-center mb-5">
-            <div className="inline-flex items-center gap-2 bg-white/10 border border-white/20 rounded-full px-3 py-1 mb-4 text-xs text-blue-200 font-semibold tracking-wide uppercase">
-              <Flame className="w-3.5 h-3.5 text-orange-400" />
-              Daily Check-in
-            </div>
-
-            {/* Streak count */}
-            <div className="relative inline-block mb-2">
-              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-orange-500/30 to-amber-600/20 border border-orange-400/30 flex items-center justify-center mx-auto backdrop-blur-sm">
-                <Flame className="w-10 h-10 text-orange-400" />
-              </div>
-              <div className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-orange-500 border-2 border-[#0f1e2e] flex items-center justify-center">
-                <span className="text-[10px] font-black text-white">{streak}</span>
-              </div>
-            </div>
-
-            <p className="text-3xl font-black text-white mt-4 leading-none">
-              {streak} Day{streak !== 1 ? "s" : ""}
-            </p>
-            <p className="text-blue-200/70 text-sm mt-1 flex items-center justify-center gap-1.5">
-              {streak === 0 ? "Start your streak today!" : <>streak in a row <PartyPopper className="w-3.5 h-3.5 text-yellow-300 inline" /></>}
-            </p>
+        {/* Milestone: glowing particles */}
+        {isMilestone && (
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            {[...Array(16)].map((_, i) => (
+              <div
+                key={i}
+                className="absolute w-1 h-1 rounded-full"
+                style={{
+                  background: i % 3 === 0 ? "#facc15" : i % 3 === 1 ? "#f97316" : "#a78bfa",
+                  left: `${5 + (i * 6.2) % 90}%`,
+                  top: `${10 + (i * 7.3) % 80}%`,
+                  animation: `particle-float ${1.5 + (i % 4) * 0.4}s ease-in-out ${(i * 0.15) % 1}s infinite alternate`,
+                  opacity: 0.7,
+                }}
+              />
+            ))}
           </div>
+        )}
 
-          {/* Bonus earned */}
-          {result.claimed && result.bonus > 0 && (
-            <div className="bg-amber-400/15 border border-amber-400/30 rounded-2xl px-4 py-3 flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-amber-400/20 flex items-center justify-center shrink-0">
-                <Coins className="w-5 h-5 text-amber-400" />
+        {/* Non-milestone: subtle grid */}
+        {!isMilestone && (
+          <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-10"
+            style={{ backgroundImage: "radial-gradient(circle, rgba(59,130,246,0.4) 1px, transparent 1px)", backgroundSize: "28px 28px" }}
+          />
+        )}
+
+        <div className="relative z-10 pb-safe">
+          {/* Header */}
+          <div className="flex items-center justify-between px-5 pt-5 pb-2">
+            <div className="flex items-center gap-2">
+              <div className={cn(
+                "w-8 h-8 rounded-xl flex items-center justify-center",
+                isMilestone ? "bg-yellow-400/20 border border-yellow-400/40" : "bg-orange-500/20 border border-orange-400/30"
+              )}>
+                {isMilestone ? <Crown className="w-4 h-4 text-yellow-400" /> : <Flame className="w-4 h-4 text-orange-400" />}
               </div>
               <div>
-                <p className="text-amber-300 font-bold text-sm">+{result.bonus} Silver Coins</p>
-                <p className="text-amber-400/60 text-[11px]">Daily login bonus claimed!</p>
+                <p className={cn("text-[11px] font-bold uppercase tracking-widest", isMilestone ? "text-yellow-400" : "text-orange-400")}>
+                  {isMilestone ? "🎉 Milestone Reached!" : "Daily Check-in"}
+                </p>
+                <p className="text-[10px] text-white/40">Login Streak</p>
               </div>
+            </div>
+            <button
+              onClick={onClose}
+              className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
+            >
+              <X className="w-3.5 h-3.5 text-white/60" />
+            </button>
+          </div>
+
+          {/* Hero Streak Number */}
+          <div className="text-center px-5 py-3">
+            <div className="relative inline-flex flex-col items-center">
+              {isMilestone ? (
+                <div className="relative">
+                  <div className="text-7xl font-black leading-none"
+                    style={{ background: "linear-gradient(135deg, #facc15, #f97316, #ec4899)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+                    {streak}
+                  </div>
+                  <div className="absolute -top-2 -right-4">
+                    <span className="text-2xl" style={{ animation: "star-pop 0.6s ease-out both" }}>✨</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-7xl font-black text-white leading-none"
+                  style={{ textShadow: "0 0 40px rgba(251,146,60,0.4)" }}>
+                  {streak}
+                </div>
+              )}
+              <p className="text-white/50 text-xs mt-1 font-medium">
+                {streak === 1 ? "First day! Keep it up 🔥" : `${streak} days in a row!`}
+              </p>
+            </div>
+          </div>
+
+          {/* Milestone Reward Unlocked */}
+          {isMilestone && milestoneReward && (
+            <div className="mx-5 mb-3 rounded-2xl overflow-hidden border border-yellow-400/30"
+              style={{ background: "linear-gradient(135deg, rgba(250,204,21,0.12), rgba(249,115,22,0.08))", animation: "reward-glow 2s ease-in-out infinite alternate" }}>
+              <div className="px-4 py-3 flex items-center gap-3">
+                <div className="w-12 h-12 rounded-xl bg-yellow-400/20 border border-yellow-400/30 flex items-center justify-center shrink-0 text-2xl"
+                  style={{ animation: "star-pop 0.5s ease-out both" }}>
+                  {milestoneReward.emoji}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-yellow-400 font-bold text-sm">Unlocked!</p>
+                  <p className="text-white font-semibold text-sm truncate">{milestoneReward.name}</p>
+                  <p className="text-yellow-300/60 text-[11px]">+{milestoneReward.bonusCoins} bonus coins included</p>
+                </div>
+                <div className="shrink-0">
+                  <Link href="/store" onClick={() => { sessionStorage.setItem(STORE_FOCUS_KEY, milestoneReward.itemId); onClose(); }}
+                    className="flex items-center gap-1 text-[11px] font-bold text-yellow-400 border border-yellow-400/30 rounded-full px-2.5 py-1 bg-yellow-400/10 hover:bg-yellow-400/20 transition-colors">
+                    Equip <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Coins earned today */}
+          {result.claimed && (
+            <div className="mx-5 mb-3 bg-white/5 border border-white/10 rounded-2xl px-4 py-2.5 flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/25 flex items-center justify-center shrink-0">
+                <Coins className="w-4 h-4 text-amber-400" />
+              </div>
+              <div className="flex-1">
+                <p className="text-amber-300 font-bold text-sm">+{result.bonus} Silver Coins</p>
+                <p className="text-white/30 text-[10px]">Claimed today{result.baseBonus ? ` (base ${result.baseBonus} + ${result.bonus - (result.baseBonus ?? 0)} milestone)` : ""}</p>
+              </div>
+              <Sparkles className="w-4 h-4 text-amber-300 shrink-0 animate-pulse" />
             </div>
           )}
 
           {!result.claimed && (
-            <div className="bg-white/5 border border-white/10 rounded-2xl px-4 py-3 flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-5 h-5 text-green-400" />
-              </div>
+            <div className="mx-5 mb-3 bg-white/5 border border-white/10 rounded-2xl px-4 py-2.5 flex items-center gap-3">
+              <CheckCircle2 className="w-5 h-5 text-green-400 shrink-0" />
               <div>
-                <p className="text-white/80 font-semibold text-sm">Already checked in today</p>
-                <p className="text-white/40 text-[11px]">Come back tomorrow!</p>
+                <p className="text-white/70 font-semibold text-sm">Already checked in today</p>
+                <p className="text-white/30 text-[10px]">Come back tomorrow for more coins!</p>
               </div>
             </div>
           )}
 
-          {/* Progress to Rain */}
-          <div className="mb-5">
-            <div className="flex justify-between text-[11px] mb-1.5">
-              <span className="text-blue-200/60 flex items-center gap-1"><Star className="w-3 h-3 text-blue-300" /> Rain Effect</span>
-              <span className="text-blue-200/60">{streak}/15 days</span>
+          {/* 60-day Calendar Grid */}
+          <div className="px-5 mb-3">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest">60-Day Login Journey</p>
+              <p className="text-[10px] text-white/30">{streak}/60</p>
             </div>
-            <div className="h-2.5 bg-white/10 rounded-full overflow-hidden">
+            {/* Progress bar */}
+            <div className="h-1.5 bg-white/10 rounded-full overflow-hidden mb-3">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-blue-400 to-cyan-300 transition-all duration-700"
-                style={{ width: `${streakPct}%` }}
+                className="h-full rounded-full transition-all duration-700"
+                style={{
+                  width: `${Math.min(100, (streak / 60) * 100)}%`,
+                  background: "linear-gradient(90deg, #3b82f6, #8b5cf6, #f59e0b)"
+                }}
               />
             </div>
-            <div className="flex justify-between mt-2">
-              {MILESTONE_DAYS.map((d) => (
-                <div key={d} className="flex flex-col items-center gap-0.5">
-                  <div className={cn("w-2 h-2 rounded-full", streak >= d ? "bg-cyan-400" : "bg-white/15")} />
-                  <span className={cn("text-[9px] font-bold", streak >= d ? "text-cyan-400" : "text-white/30")}>{d}d</span>
-                </div>
-              ))}
+
+            {/* Scrollable day grid */}
+            <div
+              ref={scrollRef}
+              className="flex gap-1.5 overflow-x-auto pb-1.5 scrollbar-hide"
+              style={{ scrollbarWidth: "none" }}
+            >
+              {Array.from({ length: TOTAL_DAYS }, (_, i) => {
+                const day = i + 1;
+                const isPast = day < streak;
+                const isToday = day === streak;
+                const isFuture = day > streak;
+                const ms = MILESTONES.find(m => m.day === day);
+
+                return (
+                  <div
+                    key={day}
+                    className={cn(
+                      "relative flex flex-col items-center justify-center rounded-xl shrink-0 transition-all",
+                      ms ? "w-11 h-14" : "w-9 h-11",
+                      isPast && !ms && "bg-green-500/20 border border-green-500/30",
+                      isPast && ms && "bg-yellow-400/20 border border-yellow-400/40",
+                      isToday && !ms && "bg-blue-500/25 border-2 border-blue-400",
+                      isToday && ms && "bg-gradient-to-b from-yellow-400/30 to-orange-400/20 border-2 border-yellow-400",
+                      isFuture && !ms && "bg-white/5 border border-white/10",
+                      isFuture && ms && "bg-white/8 border border-white/20",
+                    )}
+                    style={isToday ? { boxShadow: ms ? "0 0 12px 2px rgba(250,204,21,0.3)" : "0 0 10px 2px rgba(59,130,246,0.3)" } : undefined}
+                  >
+                    {/* Milestone star indicator */}
+                    {ms && (
+                      <div className={cn(
+                        "absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-[9px]",
+                        isPast || isToday ? "bg-yellow-400" : "bg-white/20"
+                      )}>
+                        {ms.type === "legendary" ? "👑" : ms.type === "badge" ? "⚔️" : ms.type === "banner" ? "🌟" : "✨"}
+                      </div>
+                    )}
+
+                    {isPast ? (
+                      <Check className={cn("w-3.5 h-3.5", ms ? "text-yellow-400" : "text-green-400")} />
+                    ) : isToday ? (
+                      <Flame className={cn("w-3.5 h-3.5", ms ? "text-yellow-400 animate-pulse" : "text-blue-400 animate-pulse")} />
+                    ) : (
+                      <span className={cn("text-[9px] font-bold", ms ? "text-white/60" : "text-white/25")}>{day}</span>
+                    )}
+
+                    {ms && (
+                      <span className="text-[8px] font-bold text-center leading-tight mt-0.5" style={{ color: isPast || isToday ? "#facc15" : "rgba(255,255,255,0.3)" }}>
+                        D{day}
+                      </span>
+                    )}
+                    {!ms && (isPast || isToday) && (
+                      <span className={cn("text-[7px] font-medium mt-0.5", isPast ? "text-green-400/60" : "text-blue-300/80")}>{day}</span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
-          {rainUnlocked && (
-            <Link
-              href="/store"
-              onClick={() => {
-                sessionStorage.setItem(STORE_FOCUS_KEY, "banner-rainfall");
-                onClose();
-              }}
-              className="group relative bg-blue-500/20 hover:bg-blue-400/25 border border-blue-400/40 hover:border-cyan-300/70 rounded-2xl px-4 py-3 flex items-center gap-3 mb-4 overflow-hidden transition-all"
-            >
-              <div className="absolute inset-0 bg-gradient-to-r from-cyan-400/0 via-cyan-300/10 to-blue-400/0 opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="relative w-11 h-11 rounded-xl bg-cyan-300/15 border border-cyan-300/30 flex items-center justify-center shrink-0">
-                <CloudRain className="w-5 h-5 text-cyan-200" />
-                <Sparkles className="absolute -top-1 -right-1 w-3.5 h-3.5 text-yellow-200 animate-pulse" />
+          {/* Next Milestone teaser */}
+          {nextMilestone && (
+            <div className="mx-5 mb-3 bg-white/5 border border-white/10 rounded-2xl px-4 py-2.5 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 text-base">
+                {nextMilestone.emoji}
               </div>
-              <div className="relative flex-1 min-w-0">
-                <p className="text-blue-100 font-bold text-sm">Rain Effect Unlocked!</p>
-                <p className="text-blue-200/70 text-[11px]">Tap to preview & apply it in Store</p>
+              <div className="flex-1 min-w-0">
+                <p className="text-white/70 text-xs font-semibold truncate">Next: {nextMilestone.reward}</p>
+                <p className="text-white/30 text-[10px]">{daysToNext} more day{daysToNext !== 1 ? "s" : ""} · +{nextMilestone.bonusCoins} coins</p>
               </div>
-              <ArrowRight className="relative w-4 h-4 text-cyan-200 transition-transform group-hover:translate-x-0.5" />
-            </Link>
+              <div className="shrink-0 flex items-center gap-0.5">
+                {Array.from({ length: Math.min(5, daysToNext) }, (_, i) => (
+                  <div key={i} className="w-1.5 h-1.5 rounded-full bg-white/15" />
+                ))}
+                {daysToNext > 5 && <span className="text-[9px] text-white/25 ml-0.5">+{daysToNext - 5}</span>}
+              </div>
+            </div>
           )}
 
-          <Button
-            className="w-full bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-2xl font-semibold backdrop-blur-sm"
-            onClick={onClose}
-          >
-            <Gamepad2 className="w-4 h-4" />
-            Let's Play!
-          </Button>
+          {streak >= 60 && (
+            <div className="mx-5 mb-3 bg-gradient-to-r from-yellow-400/15 to-orange-400/10 border border-yellow-400/30 rounded-2xl px-4 py-2.5 text-center">
+              <p className="text-yellow-400 font-bold text-sm">🏆 LEGENDARY STATUS</p>
+              <p className="text-white/50 text-[10px] mt-0.5">You've completed the 60-day journey!</p>
+            </div>
+          )}
+
+          {/* All milestones quick list */}
+          <div className="mx-5 mb-4">
+            <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest mb-2">Milestone Rewards</p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {MILESTONES.map(ms => {
+                const passed = streak >= ms.day;
+                return (
+                  <div key={ms.day} className={cn(
+                    "rounded-xl px-2 py-2 flex flex-col items-center gap-0.5 border transition-all",
+                    passed
+                      ? "bg-yellow-400/10 border-yellow-400/30"
+                      : "bg-white/4 border-white/8"
+                  )}>
+                    <span className="text-base">{ms.emoji}</span>
+                    <p className={cn("text-[9px] font-bold", passed ? "text-yellow-400" : "text-white/30")}>Day {ms.day}</p>
+                    <p className={cn("text-[8px] leading-tight text-center", passed ? "text-white/60" : "text-white/20")}>
+                      {ms.reward.split(" ").slice(0, 2).join(" ")}
+                    </p>
+                    {passed && <Check className="w-2.5 h-2.5 text-green-400 mt-0.5" />}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* CTA */}
+          <div className="px-5 pb-5">
+            <Button
+              className={cn(
+                "w-full rounded-2xl font-bold text-sm h-11",
+                isMilestone
+                  ? "bg-gradient-to-r from-yellow-400 to-orange-500 text-black hover:from-yellow-300 hover:to-orange-400"
+                  : "bg-white/15 hover:bg-white/25 text-white border border-white/20"
+              )}
+              onClick={onClose}
+            >
+              <Gamepad2 className="w-4 h-4 mr-1.5" />
+              {isMilestone ? "Claim & Play!" : "Let's Play!"}
+            </Button>
+          </div>
         </div>
       </div>
 
       <style>{`
-        @keyframes streak-popup-in {
-          from { opacity: 0; transform: scale(0.85) translateY(20px); }
-          to { opacity: 1; transform: scale(1) translateY(0); }
+        @keyframes daily-popup-in {
+          from { opacity: 0; transform: translateY(60px) scale(0.92); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
         }
+        @keyframes star-pop {
+          0% { transform: scale(0) rotate(-20deg); opacity: 0; }
+          70% { transform: scale(1.3) rotate(5deg); opacity: 1; }
+          100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        @keyframes particle-float {
+          from { transform: translateY(0) scale(1); opacity: 0.5; }
+          to { transform: translateY(-12px) scale(1.4); opacity: 1; }
+        }
+        @keyframes reward-glow {
+          from { box-shadow: 0 0 0 0 rgba(250,204,21,0); }
+          to { box-shadow: 0 0 16px 2px rgba(250,204,21,0.15); }
+        }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
     </div>
   );
