@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import { useGetWallet, useRequestAddBalance, useRequestWithdrawal, customFetch } from "@workspace/api-client-react";
 import { useAuth } from "@/contexts/useAuth";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowDownCircle, ArrowUpCircle, Plus, Copy, Check, ImagePlus, AlertTriangle, X, Trophy, Swords, Wallet, Package, FileText, CheckCircle2, Clock, RefreshCw, Coins, Ban, Ticket, ShieldCheck, Lock } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, Plus, Copy, Check, AlertTriangle, Trophy, Swords, Wallet, Package, FileText, CheckCircle2, Clock, RefreshCw, Coins, Ban, Ticket, ShieldCheck, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GoldCoin, GoldCoinIcon } from "@/components/ui/Coins";
 
@@ -21,8 +21,6 @@ function statusBadgeClass(status: string) {
 
 const ADD_BALANCE_RULES = [
   { icon: AlertTriangle, color: "text-destructive", text: "Submitting a false or already used UTR will result in a 2 Store Token penalty." },
-  { icon: FileText, color: "text-blue-400", text: "Attach a clear and readable receipt — blurry or cropped receipts will be rejected." },
-  { icon: CheckCircle2, color: "text-green-400", text: "Enter the UTR number exactly as shown in the receipt." },
   { icon: Clock, color: "text-yellow-400", text: "Request approval can take up to 2 hours." },
   { icon: RefreshCw, color: "text-primary", text: "Minimum add amount is 10 ₹ (Store Tokens)." },
   { icon: Coins, color: "text-primary", text: "1₹ = 1 Store Token" },
@@ -44,13 +42,12 @@ function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
-type BuyStep = "select" | "qr" | "receipt";
+type BuyStep = "select" | "qr";
 
 function CoinsPackDialog() {
   const { toast } = useToast();
   const { mutateAsync: addBalance, isPending: isAdding } = useRequestAddBalance();
   const { data: wallet, refetch, isLoading: isWalletLoading } = useGetWallet();
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<BuyStep>("select");
@@ -58,8 +55,6 @@ function CoinsPackDialog() {
   const [customAmount, setCustomAmount] = useState("");
   const [copied, setCopied] = useState(false);
   const [utrNumber, setUtrNumber] = useState("");
-  const [receiptFile, setReceiptFile] = useState<File | null>(null);
-  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
 
   const reset = () => {
     setStep("select");
@@ -67,10 +62,6 @@ function CoinsPackDialog() {
     setCustomAmount("");
     setCopied(false);
     setUtrNumber("");
-    setReceiptFile(null);
-    if (receiptPreview) URL.revokeObjectURL(receiptPreview);
-    setReceiptPreview(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const finalCoins = selectedPack?.id === "custom" ? parseInt(customAmount) || 0 : selectedPack?.coins ?? 0;
@@ -106,36 +97,7 @@ function CoinsPackDialog() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleReceiptSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!RECEIPT_MIME_TYPES.includes(file.type)) {
-      toast({ title: "Unsupported receipt", description: "Upload a JPG, PNG, WebP, or PDF receipt.", variant: "destructive" });
-      if (fileInputRef.current) fileInputRef.current.value = "";
-      return;
-    }
-    if (file.size > RECEIPT_MAX_BYTES) {
-      toast({ title: "Receipt too large", description: "Maximum receipt size is 5MB.", variant: "destructive" });
-      if (fileInputRef.current) fileInputRef.current.value = "";
-      return;
-    }
-    setReceiptFile(file);
-    const url = URL.createObjectURL(file);
-    setReceiptPreview(url);
-  };
-
-  const handleRemoveReceipt = () => {
-    setReceiptFile(null);
-    if (receiptPreview) URL.revokeObjectURL(receiptPreview);
-    setReceiptPreview(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
   const handleSubmit = async () => {
-    if (!receiptFile) {
-      toast({ title: "Receipt required", description: "Please attach your payment receipt.", variant: "destructive" });
-      return;
-    }
     const normalizedUtr = utrNumber.trim().replace(/\s+/g, "").toUpperCase();
     if (!normalizedUtr) {
       toast({ title: "UTR required", description: "Please enter the UTR number from your receipt.", variant: "destructive" });
@@ -150,16 +112,7 @@ function CoinsPackDialog() {
       return;
     }
     try {
-      const formData = new FormData();
-      formData.append("file", receiptFile);
-      formData.append("context", "receipt");
-      const uploadRes = await customFetch<{ objectPath: string }>(
-        "/api/storage/uploads/file",
-        { method: "POST", body: formData }
-      );
-      const objectPath = uploadRes.objectPath;
-
-      await addBalance({ data: { amount: finalCoins, utrNumber: normalizedUtr, receiptUrl: objectPath } });
+      await addBalance({ data: { amount: finalCoins, utrNumber: normalizedUtr, receiptUrl: "manual" } });
       toast({ title: "Request submitted!", description: "Await admin approval. Usually within 30 mins." });
       reset();
       setOpen(false);
@@ -180,12 +133,11 @@ function CoinsPackDialog() {
         <DialogHeader className="px-4 pt-4 pb-2 shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <Package className="w-4 h-4 text-violet-400" />
-            {step === "select" ? "Choose a Pack" : step === "qr" ? "Scan & Pay" : "Submit Proof"}
+            {step === "select" ? "Choose a Pack" : "Scan & Pay"}
           </DialogTitle>
           {step !== "select" && (
             <div className="flex items-center gap-1.5 mt-1">
-              <div className={cn("w-2 h-2 rounded-full", step === "qr" || step === "receipt" ? "bg-primary" : "bg-muted")} />
-              <div className={cn("w-2 h-2 rounded-full", step === "receipt" ? "bg-primary" : "bg-muted")} />
+              <div className={cn("w-2 h-2 rounded-full", step === "qr" ? "bg-primary" : "bg-muted")} />
             </div>
           )}
         </DialogHeader>
@@ -292,75 +244,7 @@ function CoinsPackDialog() {
 
               <div className="flex gap-2">
                 <Button variant="outline" className="flex-1" onClick={() => setStep("select")}>Back</Button>
-                <Button className="flex-1" onClick={() => setStep("receipt")} disabled={!upiId}>I Paid → Submit Proof</Button>
-              </div>
-            </div>
-          )}
-
-          {step === "receipt" && (
-            <div className="space-y-4 pt-1">
-              <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 flex items-center justify-between">
-                <div className="flex items-center gap-1 font-bold">
-                  <GoldCoinIcon size="sm" /> {finalCoins} Store Tokens
-                </div>
-                <span className="text-green-400 font-bold">₹{finalPrice}</span>
-              </div>
-
-              {ADD_BALANCE_RULES.map((rule, i) => (
-                <div key={i} className="flex items-start gap-2">
-                  <rule.icon className={cn("w-3.5 h-3.5 mt-0.5 shrink-0", rule.color)} />
-                  <p className="text-xs text-muted-foreground leading-snug">{rule.text}</p>
-                </div>
-              ))}
-
-              <div className="space-y-1.5">
-                <Label>UTR Number <span className="text-destructive">*</span></Label>
-                <Input
-                  placeholder="12-digit UTR from receipt"
-                  value={utrNumber}
-                  onChange={(e) => setUtrNumber(e.target.value.toUpperCase())}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Payment Receipt <span className="text-destructive">*</span></Label>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                          accept="image/jpeg,image/png,image/webp,application/pdf"
-                  className="hidden"
-                  onChange={handleReceiptSelect}
-                />
-                {receiptPreview ? (
-                  <div className="relative rounded-xl overflow-hidden border border-border">
-                    <img src={receiptPreview} alt="Receipt" className="w-full max-h-48 object-contain bg-black" />
-                    <button
-                      onClick={handleRemoveReceipt}
-                      className="absolute top-2 right-2 bg-black/70 rounded-full p-1 hover:bg-black transition-colors"
-                    >
-                      <X className="w-4 h-4 text-white" />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-full flex flex-col items-center gap-2 border-2 border-dashed border-border rounded-xl py-6 hover:border-primary/50 hover:bg-primary/5 transition-colors"
-                  >
-                    <ImagePlus className="w-7 h-7 text-muted-foreground" />
-                    <span className="text-sm text-muted-foreground">Select receipt from gallery</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="flex gap-2">
-                <Button variant="outline" className="flex-1" onClick={() => setStep("qr")}>Back</Button>
-                <Button
-                  className="flex-1"
-                  onClick={handleSubmit}
-                  disabled={isAdding || !utrNumber.trim() || !receiptFile}
-                >
-                  {isAdding ? "Submitting..." : "Submit Request"}
-                </Button>
+                <Button className="flex-1" onClick={handleSubmit} disabled={!upiId || isAdding}>I Paid → Submit</Button>
               </div>
             </div>
           )}
