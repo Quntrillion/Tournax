@@ -73,6 +73,41 @@ async fn buy_item(
         .ok_or_else(|| not_found("Item not found"))?
         .clone();
 
+    if item.category == "ticket_pack" {
+        if item.id != "ticket-pack-esports" {
+            return Err(bad_request("Invalid ticket pack"));
+        }
+        let is_esports = sqlx::query!("SELECT is_esports_player FROM users WHERE id = $1", user.id)
+            .fetch_one(&state.db)
+            .await?
+            .is_esports_player
+            .unwrap_or(false);
+        if !is_esports {
+            return Err(bad_request("Esports ticket packs are only for esports players"));
+        }
+        let already = sqlx::query!("SELECT id FROM user_cosmetics WHERE user_id = $1 AND item_id = $2", user.id, item.id)
+            .fetch_optional(&state.db)
+            .await?;
+        if already.is_some() {
+            return Err(bad_request("You already own this item"));
+        }
+        let balance = sqlx::query!("SELECT COALESCE(balance, 0)::float8 AS balance FROM users WHERE id = $1", user.id)
+            .fetch_one(&state.db)
+            .await?
+            .balance
+            .unwrap_or(0.0);
+        if balance < item.cost as f64 {
+            return Err(bad_request("Not enough TournaX Coins"));
+        }
+        sqlx::query!("UPDATE users SET balance = balance - $1 WHERE id = $2 AND balance >= $1", item.cost as f64, user.id)
+            .execute(&state.db)
+            .await?;
+        sqlx::query!("INSERT INTO user_cosmetics (user_id, item_id, category) VALUES ($1, $2, $3)", user.id, item.id, item.category)
+            .execute(&state.db)
+            .await?;
+        return Ok(Json(json!({ "success": true, "message": "Esports ticket pack unlocked!", "item": item, "tickets": 50 })));
+    }
+
     let existing = sqlx::query!(
         "SELECT id FROM user_cosmetics WHERE user_id = $1 AND item_id = $2",
         user.id, item.id

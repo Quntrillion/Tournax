@@ -14,6 +14,7 @@ pub struct CosmeticItem {
 
 pub fn get_store_items() -> Vec<CosmeticItem> {
     vec![
+        CosmeticItem { id: "ticket-pack-esports", category: "ticket_pack", name: "Esports Ticket Pack", description: "50 Esports tickets for competitive players", emoji: "🎫", cost: 99, css_value: "bg-gradient-to-r from-yellow-500 to-orange-500 text-white" },
         CosmeticItem { id: "frame-fire",    category: "frame", name: "Fire Ring",    description: "Burn bright with a blazing orange frame",    emoji: "🔥", cost: 50,  css_value: "ring-2 ring-orange-500 ring-offset-2 ring-offset-background" },
         CosmeticItem { id: "frame-galaxy",  category: "frame", name: "Galaxy Ring",  description: "Mysterious cosmic purple-blue border",        emoji: "🌌", cost: 80,  css_value: "ring-2 ring-purple-500 ring-offset-2 ring-offset-background" },
         CosmeticItem { id: "frame-gold",    category: "frame", name: "Gold Ring",    description: "Show off your status with gleaming gold",     emoji: "✨", cost: 100, css_value: "ring-2 ring-amber-400 ring-offset-2 ring-offset-background" },
